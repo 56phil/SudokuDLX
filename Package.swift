@@ -42,6 +42,11 @@ let package = Package(
       dependencies: ["SudokuDLXKit"],
       path: "Tests/SudokuDLXKitTests"
     ),
+    .testTarget(
+      name: "SudokuDLXUITests",
+      dependencies: ["SudokuDLXKit", "SudokuDLXUI"],
+      path: "Tests/SudokuDLXUITests"
+    ),
   ],
   cxxLanguageStandard: .cxx17
 )

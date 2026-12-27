@@ -46,7 +46,12 @@ public final class BoardModel {
 
   /// Per-puzzle history: when each corpus puzzle was opened and solved, how
   /// long the solve took and how many nodes it cost.
-  public let history = CorpusHistory()
+  public let history: CorpusHistory
+
+  /// Where the session and the history blob are stored.
+  private let defaults: UserDefaults
+  /// Puzzles drawn by *New puzzle*; nil means the bundled corpus.
+  private let corpus: Corpus?
 
   /// When the puzzle on screen was loaded, for the person's own solve time.
   private var startedAt = Date.now
@@ -59,16 +64,26 @@ public final class BoardModel {
     clues.indices.contains(index) && clues[index]
   }
 
-  public init() {
+  /// `defaults` and `history` are injectable so a test can use its own suite
+  /// instead of the app's real state; `corpus` overrides the bundled puzzle set
+  /// for a deterministic draw.
+  public init(
+    defaults: UserDefaults = .standard,
+    history: CorpusHistory? = nil,
+    corpus: Corpus? = nil
+  ) {
+    self.defaults = defaults
+    self.history = history ?? CorpusHistory(defaults: defaults)
+    self.corpus = corpus
     samples = Self.loadSamples()
     if ProcessInfo.processInfo.arguments.contains("-reset-session") {
-      Self.clearSession()
+      clearSession()
     }
     if ProcessInfo.processInfo.arguments.contains("-reset-history") {
-      history.removeAll()
+      self.history.removeAll()
     }
     // A fixed puzzle from the command line makes the UI tests deterministic.
-    if let fixed = UserDefaults.standard.string(forKey: "puzzle"),
+    if let fixed = defaults.string(forKey: "puzzle"),
       let parsed = Grid(digits: fixed)
     {
       load(parsed)
@@ -232,15 +247,16 @@ public final class BoardModel {
     persist()
   }
 
-  /// Draws a puzzle from the bundled corpus. This is what the app opens with
-  /// once there is no saved session.
+  /// Draws a puzzle from the injected corpus, or the bundled one. This is what
+  /// the app opens with once there is no saved session.
   public func loadRandomPuzzle() {
-    guard let corpus = Self.corpus(), corpus.count > 0 else {
+    let available = corpus ?? Self.bundledCorpus()
+    guard let available, available.count > 0 else {
       if let first = samples.first { load(first) }
       return
     }
-    let index = Int.random(in: 0..<corpus.count)
-    load(corpus.puzzles[index])
+    let index = Int.random(in: 0..<available.count)
+    load(available.puzzles[index])
     sampleName = "Puzzle \(index + 1)"
     persist()
   }
@@ -407,7 +423,7 @@ public final class BoardModel {
   /// tenth of a second, which is not worth paying on every draw.
   private static var cachedCorpus: Corpus?
 
-  private static func corpus() -> Corpus? {
+  private static func bundledCorpus() -> Corpus? {
     if let cachedCorpus { return cachedCorpus }
     let corpus = CorpusLibrary.bundled()
     cachedCorpus = corpus
@@ -417,7 +433,6 @@ public final class BoardModel {
   /// Writes the puzzle, the clue mask and the puzzle's name so a relaunch opens
   /// where the last one stopped instead of drawing a new puzzle over the work.
   private func persist() {
-    let defaults = UserDefaults.standard
     defaults.set(grid.digits, forKey: SessionKey.grid)
     defaults.set(clues.map { $0 ? "1" : "0" }.joined(), forKey: SessionKey.clues)
     if let sampleName {
@@ -428,13 +443,15 @@ public final class BoardModel {
   }
 
   private func restoreSession() -> Bool {
-    let defaults = UserDefaults.standard
     guard
       let digits = defaults.string(forKey: SessionKey.grid),
       let saved = Grid(digits: digits)
     else { return false }
+    // Read the mask before `load`, which persists the grid with every filled
+    // cell treated as a clue and would otherwise overwrite the saved mask.
+    let mask = defaults.string(forKey: SessionKey.clues)
     load(saved)
-    if let mask = defaults.string(forKey: SessionKey.clues), mask.count == Grid.cellCount {
+    if let mask, mask.count == Grid.cellCount {
       clues = mask.map { $0 == "1" }
     }
     sampleName = defaults.string(forKey: SessionKey.name)
@@ -442,8 +459,7 @@ public final class BoardModel {
     return true
   }
 
-  private static func clearSession() {
-    let defaults = UserDefaults.standard
+  private func clearSession() {
     for key in [SessionKey.grid, SessionKey.clues, SessionKey.name] {
       defaults.removeObject(forKey: key)
     }

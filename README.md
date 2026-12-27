@@ -122,17 +122,20 @@ stop a search that is already running.
 ## Tests
 
 ```sh
-swift test                 # engine, corpus, history and sorting, 32 tests
+swift test                 # engine, model, corpus, history and sorting, 37 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
   -destination 'platform=iOS Simulator,name=iPhone 17' test    # 15 UI tests
 ```
 
-The thirty-two unit tests cover the wrapper and the engine through it:
+The thirty-seven unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
 cancellation, contradictory clues, malformed input, a completed grid being its
 own solution, the first-answer node count, conflict marking, the 81-digit round
 trip, the matrix staying clean between solves — plus corpus parsing, search, the
-bundled count and reading a file from disk.
+bundled count and reading a file from disk. The model tests run against an
+injected defaults suite and cover undo across a Clear, Clear ending the redo
+branch, a new edit ending it too, session restore keeping typed digits out of
+the clue mask, and the solution-count text at different limits.
 
 The iOS UI tests drive the real app in the simulator: the sample menu loads a
 puzzle from the resource bundle, a new puzzle is drawn from the corpus and
