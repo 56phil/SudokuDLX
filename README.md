@@ -145,11 +145,26 @@ On iPhone and iPad the number pad replaces the keyboard; the toolbar carries the
 sample menu, paste and clear. With a hardware keyboard attached, the Mac keys
 work there too, since the board is the same view.
 
+## Working locally
+
+`scripts/` holds the same checks CI runs, so a push can be verified before it
+leaves the Mac:
+
+| Script | What it does |
+| --- | --- |
+| `scripts/check.sh [--ui]` | `swift build -c release` and `swift test`, plus the iOS UI suite with `--ui` |
+| `scripts/install-hooks.sh` | points `core.hooksPath` at `scripts/hooks`, so every push runs `check.sh` |
+| `scripts/ios-udid.sh` | prints an available iPhone simulator's UDID on the newest runtime |
+| `scripts/release.sh <version> <notes>` | checks, tags, builds the macOS bundle and publishes the release |
+
+`SKIP_CHECKS=1 git push` once, or `CHECK_UI=1 git push` to include the simulator
+suite. Hooks are per-clone: run `scripts/install-hooks.sh` after a fresh clone.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs one job on a **self-hosted runner on the
-maintainer's Mac** (`runs-on: [self-hosted, macOS, sudoku]`): `swift build -c
-release` and `swift test` for the package, then the iOS UI tests in a simulator.
+maintainer's Mac** (`runs-on: [self-hosted, macOS, sudoku]`), which is just
+`scripts/check.sh --ui` — the same script the pre-push hook runs.
 The hosted `macos-15` pool queued for the whole acquisition window and then
 cancelled the job often enough that the queue, not the build, was the cost.
 
