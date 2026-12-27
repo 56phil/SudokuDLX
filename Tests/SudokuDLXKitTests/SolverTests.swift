@@ -35,6 +35,28 @@ final class SolverTests: XCTestCase {
     XCTAssertTrue(report.timedOut)
   }
 
+  /// The recorded difficulty comes from this count, so it must be the same no
+  /// matter how many answers the search was allowed to find.
+  func testFirstSolutionNodesAreReported() throws {
+    let grid = try XCTUnwrap(Grid(digits: platinumBlonde))
+    let report = Solver.solve(grid, maxSolutions: 2)
+    XCTAssertGreaterThan(report.firstSolutionNodes, 0)
+    XCTAssertLessThanOrEqual(report.firstSolutionNodes, report.iterations)
+    XCTAssertEqual(
+      report.firstSolutionNodes, Solver.solve(grid, maxSolutions: 1).iterations,
+      "the count should not depend on the solution cap")
+  }
+
+  func testCancellationStopsTheSearch() {
+    let cancellation = SolveCancellation()
+    cancellation.cancel()
+    let report = Solver.solve(Grid(), maxSolutions: 1000, cancellation: cancellation)
+    XCTAssertTrue(report.cancelled)
+    XCTAssertFalse(report.timedOut)
+    XCTAssertEqual(report.count, 0)
+    XCTAssertEqual(report.firstSolutionNodes, 0)
+  }
+
   func testContradictoryCluesAreRejected() throws {
     // Two 8s in the last row.
     let grid = try XCTUnwrap(Grid(digits: String(solvedGrid.dropLast()) + "8"))

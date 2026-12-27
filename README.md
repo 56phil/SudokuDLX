@@ -18,18 +18,19 @@ SwiftUI.
   cell, then use the number pad).
 - **Solve** enumerates answers with the engine and reports how many exist:
   one, several, none, or "contradictory clues" when a value repeats in a row,
-  column or box. The count is bounded by *Stop after* (1, 2, 10 or 1,000), so
-  proving a puzzle is *not* unique costs one extra answer rather than the whole
-  enumeration.
+  column or box. The search runs off the main thread, so the board stays
+  responsive and the control shows progress. The count is bounded by *Stop
+  after* (1, 2, 10 or 1,000), so proving a puzzle is *not* unique costs one
+  extra answer rather than the whole enumeration.
 - Solutions are timed per solve and navigable with the chevrons.
 - Digits are coloured by origin: **grey** for the puzzle's own clues, **black**
   (white in dark mode) for what you type, **blue** for what the solver filled
   in, and **red** the moment a digit repeats in its row, column or box. The
   status line separates clues from entered digits.
 - Undo steps back through every edit, cell by cell, and brings back a grid that
-  *Clear* wiped; **Redo** replays what undo removed, until a new edit ends that
-  branch. `⌘Z` and `⇧⌘Z` on a Mac, two toolbar buttons on iOS; loading a different
-  puzzle starts a fresh history.
+  *Clear* wiped; **Redo** replays what undo removed, until a new edit or a
+  *Clear* ends that branch. `⌘Z` and `⇧⌘Z` on a Mac, two toolbar buttons on iOS;
+  loading a different puzzle starts a fresh history.
 - Follows the system appearance, or takes **System / Light / Dark** from
   **View ▸ Appearance** on a Mac and from the toolbar menu on iOS; the choice is
   remembered.
@@ -106,24 +107,27 @@ The split is deliberate: everything below the UI is platform-neutral and builds
 for both, so the two apps cannot drift apart in behaviour — only in layout and
 input.
 
-The 729-row exact-cover matrix is built once per process and reused for every
-solve, so the second solve of a session has no setup cost. The engine checks a
-deadline every 1,024 search nodes instead of per node; that is why a solve has
-both a solution cap and a 2.5 s time limit.
+The 729 placement rows of the exact-cover matrix — the columns each candidate
+value covers — are built once per process and reused; each solve builds its own
+dancing-links node matrix from them, which costs far less than the search
+itself. The engine checks a deadline and a cancellation flag every 1,024 search
+nodes instead of per node; that is why a solve has both a solution cap and a
+2.5 s time limit, and why an edit can stop a search that is already running.
 
 ## Tests
 
 ```sh
-swift test                 # engine, model, corpus, history and sorting, 27 tests
+swift test                 # engine, corpus, history and sorting, 30 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
   -destination 'platform=iOS Simulator,name=iPhone 17' test    # 14 UI tests
 ```
 
-The twenty-seven unit tests cover the wrapper and the engine through it:
+The thirty unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
-contradictory clues, malformed input, a completed grid being its own solution,
-conflict marking, the 81-digit round trip — plus corpus parsing, search, the
-bundled count and reading a file from disk.
+cancellation, contradictory clues, malformed input, a completed grid being its
+own solution, the first-answer node count, conflict marking, the 81-digit round
+trip — plus corpus parsing, search, the bundled count and reading a file from
+disk.
 
 The iOS UI tests drive the real app in the simulator: the sample menu loads a
 puzzle from the resource bundle, a new puzzle is drawn from the corpus and

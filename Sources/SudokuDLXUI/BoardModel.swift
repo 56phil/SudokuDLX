@@ -34,6 +34,10 @@ public final class BoardModel {
   public var showsSolution = false
   public var status: Status = .ready
   public var elapsed: TimeInterval = 0
+  /// True while a solve is running off the main actor. Any edit, load or clear
+  /// cancels it; until then the Solve control is disabled.
+  public private(set) var isSolving = false
+  private var solveCancellation: SolveCancellation?
   /// Upper bound passed to the engine; 2 means "stop once a second answer
   /// proves this is not unique".
   public var solutionLimit = 2
@@ -110,6 +114,7 @@ public final class BoardModel {
   }
 
   public var statusText: String {
+    if isSolving { return "Solving…" }
     switch status {
     case .ready:
       let clueCount = clues.count { $0 }
@@ -159,7 +164,7 @@ public final class BoardModel {
   /// has been on screen, and the node count comes from the engine.
   private func recordIfSolvedByHand() {
     guard grid.isSolved else { return }
-    let iterations = Solver.solve(grid, maxSolutions: 1).iterations
+    let iterations = Solver.solve(grid, maxSolutions: 1).firstSolutionNodes
     history.markSolved(
       grid.digits,
       seconds: Date.now.timeIntervalSince(startedAt),
@@ -209,15 +214,15 @@ public final class BoardModel {
     if grid.cells.contains(where: { $0 != 0 }) {
       pushUndo()
     }
+    // A wipe ends whatever branch redo would have replayed, even when the grid
+    // was already empty.
+    redoTimeline.removeAll()
     grid.clear()
     clues = Array(repeating: false, count: Grid.cellCount)
     startedAt = .now
     selected = 0
     sampleName = nil
-    solutions = []
-    showsSolution = false
-    status = .ready
-    elapsed = 0
+    resetSolutions()
     persist()
   }
 
@@ -262,8 +267,36 @@ public final class BoardModel {
 
   // MARK: Solving
 
+  /// Solves off the main actor so the window stays responsive, and reports
+  /// through `finishSolve` once the engine returns. A second tap while a solve
+  /// runs is ignored; changing the puzzle cancels the first.
   public func solve() {
-    let report = Solver.solve(grid, maxSolutions: solutionLimit, timeLimit: 2.5)
+    guard !isSolving else { return }
+    let puzzle = grid
+    let limit = solutionLimit
+    let cancellation = SolveCancellation()
+    solveCancellation = cancellation
+    isSolving = true
+    status = .ready
+    elapsed = 0
+    Task {
+      let report = await Task.detached(priority: .userInitiated) {
+        Solver.solve(puzzle, maxSolutions: limit, timeLimit: 2.5, cancellation: cancellation)
+      }.value
+      finishSolve(report, for: puzzle, cancellation: cancellation)
+    }
+  }
+
+  private func finishSolve(
+    _ report: SolveReport,
+    for puzzle: Grid,
+    cancellation: SolveCancellation
+  ) {
+    // A newer solve, an edit or a load cleared the token; that result wins.
+    guard solveCancellation === cancellation else { return }
+    solveCancellation = nil
+    isSolving = false
+    guard !report.cancelled, grid == puzzle else { return }
     elapsed = report.elapsed
     solutions = report.solutions
     solutionIndex = 0
@@ -274,11 +307,20 @@ public final class BoardModel {
       status = report.timedOut ? .timedOut : .noSolution
     } else {
       status = .solved
-      // The difficulty buckets are calibrated on finding the first solution, so
-      // the recorded node count comes from that search whatever the cap was.
-      let iterations = Solver.solve(grid, maxSolutions: 1).iterations
-      history.markSolved(grid.digits, seconds: report.elapsed, iterations: iterations)
+      // The difficulty buckets are calibrated on the search that found the
+      // first answer, so the engine reports that node count directly instead
+      // of a second solve being needed to measure it.
+      history.markSolved(
+        grid.digits, seconds: report.elapsed, iterations: report.firstSolutionNodes)
     }
+  }
+
+  /// Stops a running solve and frees the Solve control for the next action.
+  private func cancelSolve() {
+    guard let cancellation = solveCancellation else { return }
+    cancellation.cancel()
+    solveCancellation = nil
+    isSolving = false
   }
 
   public func stepSolution(_ delta: Int) {
@@ -326,14 +368,11 @@ public final class BoardModel {
   }
 
   private func invalidateSolutions() {
-    if !solutions.isEmpty || showsSolution {
-      resetSolutions()
-    }
-    status = .ready
-    elapsed = 0
+    resetSolutions()
   }
 
   private func resetSolutions() {
+    cancelSolve()
     solutions = []
     solutionIndex = 0
     showsSolution = false

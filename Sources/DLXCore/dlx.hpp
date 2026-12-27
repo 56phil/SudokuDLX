@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <deque>
@@ -37,22 +38,35 @@ public:
   // search starts, as the clues of a Sudoku do.
   void fixRow(int row);
 
-  // Enumerates exact covers, stopping after `maxSolutions` covers or once the
-  // clock passes `deadline`. Each cover lists row indices, fixed rows first and
-  // the remaining rows in discovery order.
+  // Enumerates exact covers, stopping after `maxSolutions` covers, once the
+  // clock passes `deadline`, or when `cancel` (optional) reads true at a
+  // deadline check. Each cover lists row indices, fixed rows first and the
+  // remaining rows in discovery order.
   std::vector<std::vector<int>>
   solve(std::size_t maxSolutions = static_cast<std::size_t>(-1),
-        Clock::time_point deadline = Clock::time_point::max());
+        Clock::time_point deadline = Clock::time_point::max(),
+        const std::atomic<bool>* cancel = nullptr);
 
   // True when the last `solve` call stopped because its deadline passed.
   [[nodiscard]] bool timedOut() const {
     return timedOut_;
   }
 
-  // Search nodes visited by the last `solve`: one per recursion entry. The
-  // corpus difficulty buckets are based on it.
+  // True when the last `solve` call stopped because `cancel` was set.
+  [[nodiscard]] bool cancelled() const {
+    return cancelled_;
+  }
+
+  // Search nodes visited by the last `solve`: one per recursion entry.
   [[nodiscard]] std::size_t nodes() const {
     return searchNodes_;
+  }
+
+  // Search nodes visited when the last `solve` recorded its first cover; 0 when
+  // it found none. The corpus difficulty buckets are calibrated on this count,
+  // so it does not depend on how many covers the search was allowed to find.
+  [[nodiscard]] std::size_t firstSolutionNodes() const {
+    return firstSolutionNodes_;
   }
 
 private:
@@ -87,9 +101,12 @@ private:
   std::vector<std::vector<int>> solutions_;
   std::size_t maxSolutions_ = 0;
   Clock::time_point deadline_ = Clock::time_point::max();
+  const std::atomic<bool>* cancel_ = nullptr;
   int nodesUntilClockCheck_ = 0;
   std::size_t searchNodes_ = 0;
+  std::size_t firstSolutionNodes_ = 0;
   bool timedOut_ = false;
+  bool cancelled_ = false;
 };
 
 } // namespace dlx

@@ -2,8 +2,24 @@
 
 #include "sudoku_core.hpp"
 
+#include <atomic>
 #include <cstring>
+#include <new>
 #include <string>
+
+struct dlx_cancel {
+  std::atomic<bool> cancelled{false};
+};
+
+dlx_cancel *dlx_cancel_create(void) { return new (std::nothrow) dlx_cancel(); }
+
+void dlx_cancel_set(dlx_cancel *cancel) {
+  if (cancel != nullptr) {
+    cancel->cancelled.store(true, std::memory_order_relaxed);
+  }
+}
+
+void dlx_cancel_destroy(dlx_cancel *cancel) { delete cancel; }
 
 namespace {
 
@@ -24,16 +40,24 @@ bool readPuzzle(const char *puzzle81, std::string &out) {
 } // namespace
 
 int dlx_solve_puzzle(const char *puzzle81, int maxSolutions, int timeLimitMs,
-                     unsigned char *out, int *outCount, int *timedOut,
-                     unsigned long long *iterations) {
+                     dlx_cancel *cancel, unsigned char *out, int *outCount,
+                     int *timedOut, int *cancelled,
+                     unsigned long long *iterations,
+                     unsigned long long *firstSolutionNodes) {
   if (outCount != nullptr) {
     *outCount = 0;
   }
   if (timedOut != nullptr) {
     *timedOut = 0;
   }
+  if (cancelled != nullptr) {
+    *cancelled = 0;
+  }
   if (iterations != nullptr) {
     *iterations = 0;
+  }
+  if (firstSolutionNodes != nullptr) {
+    *firstSolutionNodes = 0;
   }
   std::string puzzle;
   if (!readPuzzle(puzzle81, puzzle) || out == nullptr || maxSolutions < 1) {
@@ -49,7 +73,8 @@ int dlx_solve_puzzle(const char *puzzle81, int maxSolutions, int timeLimitMs,
   }
 
   const sudoku::SolveReport report = sudoku::solve(
-      puzzle, static_cast<std::size_t>(maxSolutions), timeLimitMs);
+      puzzle, static_cast<std::size_t>(maxSolutions), timeLimitMs,
+      cancel != nullptr ? &cancel->cancelled : nullptr);
 
   int written = 0;
   for (const std::string &solution : report.solutions) {
@@ -67,8 +92,14 @@ int dlx_solve_puzzle(const char *puzzle81, int maxSolutions, int timeLimitMs,
   if (timedOut != nullptr) {
     *timedOut = report.timedOut ? 1 : 0;
   }
+  if (cancelled != nullptr) {
+    *cancelled = report.cancelled ? 1 : 0;
+  }
   if (iterations != nullptr) {
     *iterations = static_cast<unsigned long long>(report.iterations);
+  }
+  if (firstSolutionNodes != nullptr) {
+    *firstSolutionNodes = static_cast<unsigned long long>(report.firstSolutionNodes);
   }
   return DLX_OK;
 }

@@ -113,6 +113,10 @@ struct RootView: View {
       Text(model.statusText)
         .font(.subheadline)
       Spacer()
+      if model.isSolving {
+        ProgressView()
+          .controlSize(.small)
+      }
       if let elapsed = model.elapsedText {
         Text(elapsed)
           .font(.subheadline.monospacedDigit())
@@ -134,11 +138,18 @@ struct RootView: View {
     Button {
       model.solve()
     } label: {
-      Label("Solve", systemImage: "play.fill")
-        .font(.headline)
-        .frame(maxWidth: .infinity, minHeight: 44)
+      Group {
+        if model.isSolving {
+          ProgressView()
+        } else {
+          Label("Solve", systemImage: "play.fill")
+        }
+      }
+      .font(.headline)
+      .frame(maxWidth: .infinity, minHeight: 44)
     }
     .buttonStyle(.borderedProminent)
+    .disabled(model.isSolving)
   }
 
   private var solutionNavigation: some View {

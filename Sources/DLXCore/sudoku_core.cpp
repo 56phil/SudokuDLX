@@ -165,7 +165,7 @@ bool cluesAreConsistent(const Grid grid) {
 }
 
 SolveReport solve(const std::string &rawPuzzle, std::size_t maxSolutions,
-                  int timeLimitMs) {
+                  int timeLimitMs, const std::atomic<bool> *cancel) {
   SolveReport report;
   Grid grid = {};
   if (!parsePuzzle(rawPuzzle, grid)) {
@@ -195,10 +195,12 @@ SolveReport solve(const std::string &rawPuzzle, std::size_t maxSolutions,
           : dlx::Solver::Clock::now() + std::chrono::milliseconds(timeLimitMs);
 
   const std::vector<std::vector<int>> covers =
-      solver.solve(maxSolutions, deadline);
+      solver.solve(maxSolutions, deadline, cancel);
 
   report.timedOut = solver.timedOut();
+  report.cancelled = solver.cancelled();
   report.iterations = solver.nodes();
+  report.firstSolutionNodes = solver.firstSolutionNodes();
   report.solutions.reserve(covers.size());
   for (const std::vector<int> &cover : covers) {
     Grid solved = {};

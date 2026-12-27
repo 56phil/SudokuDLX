@@ -105,6 +105,9 @@ void Solver::uncover(Node* column) {
 }
 
 void Solver::record() {
+  if (solutions_.empty()) {
+    firstSolutionNodes_ = searchNodes_;
+  }
   std::vector<int> solution = fixedRows_;
   solution.insert(solution.end(), current_.begin(), current_.end());
   solutions_.push_back(std::move(solution));
@@ -114,6 +117,10 @@ void Solver::search() {
   ++searchNodes_;
   if (nodesUntilClockCheck_ == 0) {
     nodesUntilClockCheck_ = kClockCheckInterval;
+    if (cancel_ != nullptr && cancel_->load(std::memory_order_relaxed)) {
+      cancelled_ = true;
+      return;
+    }
     if (Clock::now() > deadline_) {
       timedOut_ = true;
       return;
@@ -160,18 +167,23 @@ void Solver::search() {
 }
 
 std::vector<std::vector<int>> Solver::solve(std::size_t maxSolutions,
-                                            Clock::time_point deadline) {
+                                            Clock::time_point deadline,
+                                            const std::atomic<bool>* cancel) {
   solutions_.clear();
   current_.clear();
   timedOut_ = false;
+  cancelled_ = false;
   maxSolutions_ = maxSolutions;
   deadline_ = deadline;
+  cancel_ = cancel;
   nodesUntilClockCheck_ = 0;
   searchNodes_ = 0;
+  firstSolutionNodes_ = 0;
 
   search();
 
   deadline_ = Clock::time_point::max();
+  cancel_ = nullptr;
   maxSolutions_ = 0;
   return std::move(solutions_);
 }

@@ -50,6 +50,10 @@ struct ContentView: View {
         .font(.callout)
         .foregroundStyle(.primary)
       Spacer()
+      if model.isSolving {
+        ProgressView()
+          .controlSize(.small)
+      }
       if let elapsed = model.elapsedText {
         Text(elapsed)
           .font(.callout.monospacedDigit())
@@ -94,6 +98,7 @@ struct ContentView: View {
       }
       .buttonStyle(.borderedProminent)
       .keyboardShortcut(.return, modifiers: .command)
+      .disabled(model.isSolving)
 
       if !model.solutions.isEmpty {
         solutionNavigation
