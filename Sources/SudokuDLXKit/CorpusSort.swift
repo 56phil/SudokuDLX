@@ -33,7 +33,18 @@ extension Corpus {
     matching query: String,
     sortedBy sort: CorpusSort,
     history: CorpusHistory?,
-    iterations: [Int: Int] = [:]
+    iterations: [Int: Int] = [:],
+    reversed: Bool = false
+  ) -> [Int] {
+    let ordered = ordering(matching: query, sortedBy: sort, history: history, iterations: iterations)
+    return reversed ? ordered.reversed() : ordered
+  }
+
+  private func ordering(
+    matching query: String,
+    sortedBy sort: CorpusSort,
+    history: CorpusHistory?,
+    iterations: [Int: Int]
   ) -> [Int] {
     let matched = indices(matching: query)
     switch sort {

@@ -75,7 +75,7 @@ final class SudokuDLXUITests: XCTestCase {
     app.buttons["Clear"].tap()
 
     XCTAssertTrue(app.staticTexts["Empty grid"].waitForExistence(timeout: 5))
-    XCTAssertEqual(gridValue(in: app), String(repeating: "0", count: 81))
+    assertGridBecomes(String(repeating: "0", count: 81), in: app)
   }
 
   func testBundledCorpusLoadsAPuzzle() {
@@ -94,9 +94,8 @@ final class SudokuDLXUITests: XCTestCase {
 
     row.tap()
 
-    XCTAssertEqual(
-      gridValue(in: app),
-      "000000000000472603030086000605000302014863075009000001502001000093600020067238040")
+    assertGridBecomes(
+      "000000000000472603030086000605000302014863075009000001502001000093600020067238040", in: app)
   }
 
   func testCorpusSearchNarrowsTheList() {
@@ -141,10 +140,10 @@ final class SudokuDLXUITests: XCTestCase {
     XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
 
     app.buttons["Clear"].tap()
-    XCTAssertEqual(gridValue(in: app), String(repeating: "0", count: 81))
+    assertGridBecomes(String(repeating: "0", count: 81), in: app)
 
     app.buttons["Undo"].tap()
-    XCTAssertEqual(gridValue(in: app), platinumBlonde, "undo should restore the cleared puzzle")
+    assertGridBecomes(platinumBlonde, in: app, timeout: 5)
   }
 
   func testAppearanceCanBeForcedToDark() {
@@ -204,6 +203,9 @@ final class SudokuDLXUITests: XCTestCase {
     app.launchArguments = ["-appearance", "system"]
     app.launch()
 
+    let restored = expectation(description: "the saved digit comes back")
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { restored.fulfill() }
+    wait(for: [restored], timeout: 3)
     XCTAssertEqual(
       Array(gridValue(in: app)).first, "8",
       "the digit should come back with the session, not be replaced by a new puzzle")
@@ -267,9 +269,31 @@ final class SudokuDLXUITests: XCTestCase {
     XCTAssertEqual(
       rows.element(boundBy: 0).identifier, "corpus-row-1",
       "the solved puzzle should lead once the list is sorted by solve time")
+
+    // Reversing puts the last puzzle first, since nothing else has been solved.
+    app.buttons["Sort"].tap()
+    app.buttons["Reverse order"].tap()
+    XCTAssertEqual(
+      rows.element(boundBy: 0).identifier, "corpus-row-7462",
+      "reverse order should turn the list end for end")
   }
 
   private func gridValue(in app: XCUIApplication) -> String {
     app.descendants(matching: .any)["Sudoku grid"].value as? String ?? ""
+  }
+
+  /// Waits for the grid to reach `expected` instead of reading it once: loading a
+  /// puzzle or undoing an edit lands a frame or two later, and a slower machine
+  /// loses that race (which is how the bundled-corpus test failed in CI).
+  private func assertGridBecomes(
+    _ expected: String, in app: XCUIApplication, timeout: TimeInterval = 5,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let grid = app.descendants(matching: .any)["Sudoku grid"]
+    let expectation = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", expected), object: grid)
+    XCTAssertEqual(
+      XCTWaiter().wait(for: [expectation], timeout: timeout), .completed,
+      "grid did not become \(expected), it is \(gridValue(in: app))", file: file, line: line)
   }
 }

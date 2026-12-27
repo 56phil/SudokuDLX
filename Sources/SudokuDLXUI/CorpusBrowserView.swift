@@ -42,6 +42,7 @@ public struct CorpusBrowserView: View {
 
   @State private var query = ""
   @State private var sort: CorpusSort = .corpus
+  @State private var reverseOrder = false
   /// Node counts worked out on demand for the rows that come into view; the
   /// engine solves a puzzle in well under a millisecond, so a row costs less
   /// than the thumbnail beside it.
@@ -110,6 +111,10 @@ public struct CorpusBrowserView: View {
                 }
               }
               .pickerStyle(.inline)
+              Divider()
+              Toggle(isOn: $reverseOrder) {
+                Label("Reverse order", systemImage: "arrow.up.arrow.down")
+              }
             } label: {
               Label("Sort", systemImage: "arrow.up.arrow.down")
             }
@@ -145,6 +150,13 @@ public struct CorpusBrowserView: View {
       .pickerStyle(.menu)
       .frame(width: 180)
       .accessibilityIdentifier("corpus-sort")
+
+      Toggle(isOn: $reverseOrder) {
+        Label("Reverse", systemImage: "arrow.up.arrow.down")
+      }
+      .toggleStyle(.button)
+      .accessibilityIdentifier("corpus-reverse")
+      .help("Reverse the order")
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 8)
@@ -157,7 +169,9 @@ public struct CorpusBrowserView: View {
   }
 
   private var matches: [Int] {
-    corpus.indices(matching: query, sortedBy: sort, history: history, iterations: iterations)
+    corpus.indices(
+      matching: query, sortedBy: sort, history: history, iterations: iterations,
+      reversed: reverseOrder)
   }
 
   private var headerText: String {
