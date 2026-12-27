@@ -3,13 +3,10 @@ name: ci
 on:
   # Pull requests only: a squash merge puts exactly the tested commit on main,
   # so a second run for the push event was pure duplication in a queue that is
-  # already the bottleneck. Docs-only changes do not need a macOS runner.
+  # already the bottleneck. Every pull request runs the job, docs included, so
+  # the required `macos` check always reports — a paths filter would leave a
+  # markdown-only change waiting on a status that never arrives.
   pull_request:
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - ".gitignore"
-      - "LICENSE"
 
 concurrency:
   group: ci-${{ github.ref }}

@@ -1,6 +1,6 @@
 # Sudoku DLX
 
-[![ci](https://github.com/56phil/SudokuDLX/actions/workflows/ci.yml/badge.svg)](https://github.com/56phil/SudokuDLX/actions/workflows/ci.yml)
+[![ci](https://github.com/56phil/SudokuDLX/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/56phil/SudokuDLX/actions/workflows/ci.yml)
 
 A native macOS and iOS Sudoku app that solves puzzles with Knuth's Algorithm X
 over a dancing-links matrix — the same C++ exact-cover engine as
@@ -238,6 +238,12 @@ cancelled the job often enough that the queue, not the build, was the cost.
 Fork pull requests wait for approval before they touch that machine, since a
 self-hosted runner executes the code it is given. `main` is protected — it takes
 a pull request, requires the `macos` check, and merges are squash merges.
+
+The workflow deliberately does not run on pushes, so the badge filters to
+`pull_request` runs (`?event=pull_request`); without the filter it would keep
+reporting the last push-era run on `main` forever. The job runs for every pull
+request, docs included, so the required check always reports instead of leaving
+a markdown-only change waiting on a status that never arrives.
 
 ## Acknowledgements
 
