@@ -40,11 +40,20 @@ public final class BoardModel {
   public var sampleName: String?
   public var samples: [Sample] = []
 
+  /// Which cells held a given digit when the puzzle was loaded. A digit the
+  /// person types later is not a clue, even in the same cell.
+  public private(set) var clues: [Bool] = Array(repeating: false, count: Grid.cellCount)
+
+  public func isClue(_ index: Int) -> Bool {
+    clues.indices.contains(index) && clues[index]
+  }
+
   public init() {
     samples = Self.loadSamples()
     if let first = samples.first {
       grid = first.puzzle
       sampleName = first.name
+      clues = first.puzzle.cells.map { $0 != 0 }
     }
   }
 
@@ -59,8 +68,14 @@ public final class BoardModel {
   public var canStepSolutions: Bool { showsSolution && solutions.count > 1 }
 
   /// Whole-grid snapshots, oldest first. A copy of 81 bytes per keystroke is
-  /// cheaper to get right than per-cell deltas and covers Clear as well.
-  private var undoTimeline: [Grid] = []
+  /// cheaper to get right than per-cell deltas and covers Clear as well; the
+  /// clue mask travels with the grid so undo restores both.
+  private struct Snapshot {
+    let grid: Grid
+    let clues: [Bool]
+  }
+
+  private var undoTimeline: [Snapshot] = []
   private static let undoLimit = 200
 
   public var canUndo: Bool { !undoTimeline.isEmpty }
@@ -68,7 +83,11 @@ public final class BoardModel {
   public var statusText: String {
     switch status {
     case .ready:
-      return grid.clueCount == 0 ? "Empty grid" : "\(grid.clueCount) clues"
+      let clueCount = clues.count { $0 }
+      let filled = grid.cells.count { $0 != 0 }
+      if filled == 0 { return "Empty grid" }
+      let entered = filled - clueCount
+      return entered == 0 ? "\(clueCount) clues" : "\(clueCount) clues · \(entered) entered"
     case .contradictoryClues:
       return "Contradictory clues: no solution."
     case .noSolution:
@@ -90,6 +109,7 @@ public final class BoardModel {
     guard let index = selected, !showsSolution, grid[index] != value else { return }
     pushUndo()
     grid[index] = value
+    clues[index] = false
     sampleName = nil
     invalidateSolutions()
   }
@@ -98,6 +118,7 @@ public final class BoardModel {
     guard let index = selected, !showsSolution, grid[index] != 0 else { return }
     pushUndo()
     grid[index] = 0
+    clues[index] = false
     sampleName = nil
     invalidateSolutions()
   }
@@ -105,7 +126,8 @@ public final class BoardModel {
   /// Puts the grid back the way it was before the last edit, including a Clear.
   public func undo() {
     guard let previous = undoTimeline.popLast() else { return }
-    grid = previous
+    grid = previous.grid
+    clues = previous.clues
     sampleName = nil
     invalidateSolutions()
   }
@@ -126,6 +148,7 @@ public final class BoardModel {
       pushUndo()
     }
     grid.clear()
+    clues = Array(repeating: false, count: Grid.cellCount)
     selected = 0
     sampleName = nil
     solutions = []
@@ -141,6 +164,7 @@ public final class BoardModel {
 
   public func load(_ newGrid: Grid) {
     grid = newGrid
+    clues = newGrid.cells.map { $0 != 0 }
     sampleName = nil
     selected = nil
     undoTimeline.removeAll()
@@ -208,7 +232,7 @@ public final class BoardModel {
   // MARK: Helpers
 
   private func pushUndo() {
-    undoTimeline.append(grid)
+    undoTimeline.append(Snapshot(grid: grid, clues: clues))
     if undoTimeline.count > Self.undoLimit {
       undoTimeline.removeFirst()
     }

@@ -22,8 +22,10 @@ SwiftUI.
   proving a puzzle is *not* unique costs one extra answer rather than the whole
   enumeration.
 - Solutions are timed per solve and navigable with the chevrons.
-- Clues stay bold and neutral; the digits the solver filled in are drawn in the
-  accent colour, and a clash between clues is marked red as you type.
+- Digits are coloured by origin: **grey** for the puzzle's own clues, **black**
+  (white in dark mode) for what you type, **blue** for what the solver filled
+  in, and **red** the moment a digit repeats in its row, column or box. The
+  status line separates clues from entered digits.
 - Undo steps back through every edit, cell by cell, and brings back a grid that
   *Clear* wiped. `⌘Z` on a Mac, the undo button in the iOS toolbar; loading a
   different puzzle starts a fresh history.

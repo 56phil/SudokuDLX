@@ -9,9 +9,17 @@ final class SudokuDLXUITests: XCTestCase {
     continueAfterFailure = false
   }
 
-  func testSampleLoadsFromTheBundle() {
+  /// Launches with the appearance pinned to System, so a test cannot inherit
+  /// the dark mode another test left in the shared defaults.
+  private func launchApp() -> XCUIApplication {
     let app = XCUIApplication()
+    app.launchArguments += ["-appearance", "system"]
     app.launch()
+    return app
+  }
+
+  func testSampleLoadsFromTheBundle() {
+    let app = launchApp()
 
     XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
     XCTAssertEqual(gridValue(in: app), platinumBlonde)
@@ -19,8 +27,7 @@ final class SudokuDLXUITests: XCTestCase {
   }
 
   func testNumberPadEntryAndSolve() {
-    let app = XCUIApplication()
-    app.launch()
+    let app = launchApp()
 
     let grid = app.descendants(matching: .any)["Sudoku grid"]
     XCTAssertTrue(grid.waitForExistence(timeout: 10))
@@ -37,8 +44,7 @@ final class SudokuDLXUITests: XCTestCase {
   }
 
   func testClearEmptiesTheGrid() {
-    let app = XCUIApplication()
-    app.launch()
+    let app = launchApp()
 
     XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
     app.buttons["Clear"].tap()
@@ -48,8 +54,7 @@ final class SudokuDLXUITests: XCTestCase {
   }
 
   func testBundledCorpusLoadsAPuzzle() {
-    let app = XCUIApplication()
-    app.launch()
+    let app = launchApp()
     XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
 
     app.buttons["Menu"].tap()
@@ -70,8 +75,7 @@ final class SudokuDLXUITests: XCTestCase {
   }
 
   func testCorpusSearchNarrowsTheList() {
-    let app = XCUIApplication()
-    app.launch()
+    let app = launchApp()
     XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
 
     app.buttons["Menu"].tap()
@@ -90,8 +94,7 @@ final class SudokuDLXUITests: XCTestCase {
   }
 
   func testUndoRestoresThePreviousEntry() {
-    let app = XCUIApplication()
-    app.launch()
+    let app = launchApp()
 
     let grid = app.descendants(matching: .any)["Sudoku grid"]
     XCTAssertTrue(grid.waitForExistence(timeout: 10))
@@ -109,8 +112,7 @@ final class SudokuDLXUITests: XCTestCase {
   }
 
   func testUndoBringsBackAClearedGrid() {
-    let app = XCUIApplication()
-    app.launch()
+    let app = launchApp()
     XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
 
     app.buttons["Clear"].tap()
@@ -121,8 +123,7 @@ final class SudokuDLXUITests: XCTestCase {
   }
 
   func testAppearanceCanBeForcedToDark() {
-    let app = XCUIApplication()
-    app.launch()
+    let app = launchApp()
     XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
 
     app.buttons["Menu"].tap()
@@ -135,6 +136,32 @@ final class SudokuDLXUITests: XCTestCase {
 
     XCTAssertTrue(
       app.descendants(matching: .any)["Sudoku grid"].exists, "the grid should survive the switch")
+  }
+
+  func testDigitColoursFollowTheirOrigin() {
+    let app = launchApp()
+    let grid = app.descendants(matching: .any)["Sudoku grid"]
+    XCTAssertTrue(grid.waitForExistence(timeout: 10))
+
+    // A valid typed digit, then one that repeats the 1 in the last column.
+    grid.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.06)).tap()
+    app.buttons["8"].tap()
+    grid.coordinate(withNormalizedOffset: CGVector(dx: 0.17, dy: 0.06)).tap()
+    app.buttons["1"].tap()
+
+    let editing = XCTAttachment(screenshot: app.screenshot())
+    editing.name = "digit-colours-editing"
+    editing.lifetime = .keepAlways
+    add(editing)
+
+    app.buttons["Undo"].tap()
+    app.buttons["Solve"].tap()
+    XCTAssertTrue(app.staticTexts["Unique solution"].waitForExistence(timeout: 10))
+
+    let solved = XCTAttachment(screenshot: app.screenshot())
+    solved.name = "digit-colours-solved"
+    solved.lifetime = .keepAlways
+    add(solved)
   }
 
   private func gridValue(in app: XCUIApplication) -> String {

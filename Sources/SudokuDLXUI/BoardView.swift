@@ -97,12 +97,10 @@ public struct BoardView: View {
     context.stroke(thick, with: .color(.primary.opacity(0.75)), lineWidth: boxLine)
 
     for index in 0..<Grid.cellCount where board[index] != 0 {
-      // A clue keeps its value in both views, so it stays bold and plain while
-      // the digits the engine filled in are drawn in the accent colour.
-      let isClue = model.grid[index] != 0 && board[index] == model.grid[index]
+      let clue = model.isClue(index)
       let text = Text(String(board[index]))
-        .font(.system(size: cell * 0.6, weight: isClue ? .semibold : .regular, design: .rounded))
-        .foregroundStyle(color(for: index, conflicts: conflicts, isClue: isClue))
+        .font(.system(size: cell * 0.6, weight: clue ? .semibold : .regular, design: .rounded))
+        .foregroundStyle(color(for: index, conflicts: conflicts, isClue: clue))
       context.draw(text, at: center(of: index, cell: cell), anchor: .center)
     }
 
@@ -132,9 +130,14 @@ public struct BoardView: View {
     return .accentColor.opacity(0.12)
   }
 
+  /// Digits are coloured by where they came from: grey for the puzzle's own
+  /// clues, the ordinary foreground (black on a light background, white on a
+  /// dark one) for what the person typed, blue for what the solver supplied,
+  /// and red the moment a digit clashes with another in its unit.
   private func color(for index: Int, conflicts: Set<Int>, isClue: Bool) -> Color {
     if conflicts.contains(index) { return .red }
-    return isClue ? .primary : .accentColor
+    if isClue { return .secondary }
+    return model.showsSolution ? .blue : .primary
   }
 
   private func rect(for index: Int, cell: CGFloat) -> CGRect {
