@@ -1,9 +1,12 @@
 import SudokuDLXKit
 import SudokuDLXUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ContentView: View {
   @Bindable var model: BoardModel
+  @State private var corpus: Corpus?
+  @State private var isImporting = false
 
   private let boardSide: CGFloat = 520
 
@@ -22,6 +25,20 @@ struct ContentView: View {
       controls
         .frame(width: 260)
         .padding(24)
+    }
+    .fileImporter(
+      isPresented: $isImporting,
+      allowedContentTypes: [.plainText, .text],
+      allowsMultipleSelection: false
+    ) { result in
+      if case .success(let urls) = result, let url = urls.first {
+        corpus = CorpusLibrary.load(contentsOf: url)
+      }
+    }
+    .sheet(item: $corpus) { corpus in
+      CorpusBrowserView(corpus: corpus) { grid in
+        model.load(grid)
+      }
     }
   }
 
@@ -122,6 +139,25 @@ struct ContentView: View {
             .frame(maxWidth: .infinity)
         }
       }
+
+      VStack(alignment: .leading, spacing: 8) {
+        Text("Puzzle files")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+        Button {
+          corpus = CorpusLibrary.bundled()
+        } label: {
+          Label("Browse bundled corpus", systemImage: "list.bullet.rectangle")
+            .frame(maxWidth: .infinity)
+        }
+        Button {
+          isImporting = true
+        } label: {
+          Label("Open a puzzles file…", systemImage: "folder")
+            .frame(maxWidth: .infinity)
+        }
+      }
+      .buttonStyle(.bordered)
 
       Spacer()
     }

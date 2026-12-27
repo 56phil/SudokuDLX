@@ -1,12 +1,15 @@
 import SudokuDLXKit
 import SudokuDLXUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// iPhone and iPad layout: the board on top, a number pad under it, and the
 /// solve and navigation controls at the bottom. The keyboard entry the macOS
 /// build relies on needs a hardware keyboard, so the pad is the primary input.
 struct RootView: View {
   @Bindable var model: BoardModel
+  @State private var corpus: Corpus?
+  @State private var isImporting = false
 
   var body: some View {
     GeometryReader { proxy in
@@ -36,11 +39,17 @@ struct RootView: View {
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
         Menu {
-          ForEach(model.samples) { sample in
-            Button(sample.name) { model.load(sample) }
+          Section("Samples") {
+            ForEach(model.samples) { sample in
+              Button(sample.name) { model.load(sample) }
+            }
+          }
+          Section("Puzzle files") {
+            Button("Browse bundled corpus") { corpus = CorpusLibrary.bundled() }
+            Button("Open a puzzles file…") { isImporting = true }
           }
         } label: {
-          Label("Samples", systemImage: "square.grid.3x3")
+          Label("Puzzles", systemImage: "square.grid.3x3")
         }
       }
       ToolbarItemGroup(placement: .topBarTrailing) {
@@ -54,6 +63,20 @@ struct RootView: View {
         } label: {
           Label("Clear", systemImage: "trash")
         }
+      }
+    }
+    .fileImporter(
+      isPresented: $isImporting,
+      allowedContentTypes: [.plainText, .text],
+      allowsMultipleSelection: false
+    ) { result in
+      if case .success(let urls) = result, let url = urls.first {
+        corpus = CorpusLibrary.load(contentsOf: url)
+      }
+    }
+    .sheet(item: $corpus) { corpus in
+      CorpusBrowserView(corpus: corpus) { grid in
+        model.load(grid)
       }
     }
   }
