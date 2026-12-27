@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class SudokuDLXUITests: XCTestCase {
   private let platinumBlonde =
     "000000012000000003002300400001800005060070800000009000008500000900040500470006000"

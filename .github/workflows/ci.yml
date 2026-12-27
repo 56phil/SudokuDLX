@@ -15,7 +15,7 @@ jobs:
     name: package
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Toolchain
         run: swift --version
       - name: Build
@@ -28,7 +28,7 @@ jobs:
     name: ios
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Pick an available iPhone simulator
         id: device
         run: |
