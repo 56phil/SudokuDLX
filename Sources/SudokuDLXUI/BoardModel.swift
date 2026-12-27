@@ -58,6 +58,13 @@ public final class BoardModel {
 
   public var canStepSolutions: Bool { showsSolution && solutions.count > 1 }
 
+  /// Whole-grid snapshots, oldest first. A copy of 81 bytes per keystroke is
+  /// cheaper to get right than per-cell deltas and covers Clear as well.
+  private var undoTimeline: [Grid] = []
+  private static let undoLimit = 200
+
+  public var canUndo: Bool { !undoTimeline.isEmpty }
+
   public var statusText: String {
     switch status {
     case .ready:
@@ -80,15 +87,25 @@ public final class BoardModel {
   // MARK: Editing
 
   public func enter(_ value: UInt8) {
-    guard let index = selected, !showsSolution else { return }
+    guard let index = selected, !showsSolution, grid[index] != value else { return }
+    pushUndo()
     grid[index] = value
     sampleName = nil
     invalidateSolutions()
   }
 
   public func clearSelected() {
-    guard let index = selected, !showsSolution else { return }
+    guard let index = selected, !showsSolution, grid[index] != 0 else { return }
+    pushUndo()
     grid[index] = 0
+    sampleName = nil
+    invalidateSolutions()
+  }
+
+  /// Puts the grid back the way it was before the last edit, including a Clear.
+  public func undo() {
+    guard let previous = undoTimeline.popLast() else { return }
+    grid = previous
     sampleName = nil
     invalidateSolutions()
   }
@@ -105,6 +122,9 @@ public final class BoardModel {
   }
 
   public func clearAll() {
+    if grid.cells.contains(where: { $0 != 0 }) {
+      pushUndo()
+    }
     grid.clear()
     selected = 0
     sampleName = nil
@@ -123,16 +143,14 @@ public final class BoardModel {
     grid = newGrid
     sampleName = nil
     selected = nil
+    undoTimeline.removeAll()
     resetSolutions()
   }
 
   @discardableResult
   public func load(digits: String) -> Bool {
     guard let parsed = Grid(digits: digits) else { return false }
-    grid = parsed
-    sampleName = nil
-    selected = nil
-    resetSolutions()
+    load(parsed)
     return true
   }
 
@@ -188,6 +206,13 @@ public final class BoardModel {
   }
 
   // MARK: Helpers
+
+  private func pushUndo() {
+    undoTimeline.append(grid)
+    if undoTimeline.count > Self.undoLimit {
+      undoTimeline.removeFirst()
+    }
+  }
 
   private func invalidateSolutions() {
     if !solutions.isEmpty || showsSolution {

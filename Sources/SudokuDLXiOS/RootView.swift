@@ -54,6 +54,12 @@ struct RootView: View {
       }
       ToolbarItemGroup(placement: .topBarTrailing) {
         Button {
+          model.undo()
+        } label: {
+          Label("Undo", systemImage: "arrow.uturn.backward")
+        }
+        .disabled(!model.canUndo)
+        Button {
           model.pastePuzzle()
         } label: {
           Label("Paste", systemImage: "doc.on.clipboard")

@@ -24,6 +24,9 @@ SwiftUI.
 - Solutions are timed per solve and navigable with the chevrons.
 - Clues stay bold and neutral; the digits the solver filled in are drawn in the
   accent colour, and a clash between clues is marked red as you type.
+- Undo steps back through every edit, cell by cell, and brings back a grid that
+  *Clear* wiped. `⌘Z` on a Mac, the undo button in the iOS toolbar; loading a
+  different puzzle starts a fresh history.
 - Copy a grid out as 81 digits, or paste one in.
 - Ten bundled samples, including Platinum Blonde and AI Escargot.
 - A **puzzle corpus**: the 7,463-puzzle `r5M.txt` set ships with the app and
@@ -92,12 +95,12 @@ both a solution cap and a 2.5 s time limit.
 ## Tests
 
 ```sh
-swift test                 # engine, model and corpus, 14 tests
+swift test                 # engine, model and corpus, 15 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 4 UI tests
+  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 7 UI tests
 ```
 
-The fourteen unit tests cover the wrapper and the engine through it:
+The fifteen unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
 contradictory clues, malformed input, a completed grid being its own solution,
 conflict marking, the 81-digit round trip — plus corpus parsing, search, the
@@ -105,8 +108,9 @@ bundled count and reading a file from disk.
 
 The iOS UI tests drive the real app in the simulator: the sample set loads from
 the resource bundle, a tap plus a pad digit writes the right cell and *Solve*
-leaves no blanks, *Clear* empties the grid, and the corpus browser opens and
-loads its first puzzle.
+leaves no blanks, *Clear* empties the grid, the corpus browser opens, loads its
+first puzzle and search narrows the list, and undo steps back through two
+entries and restores a cleared grid.
 
 ## Keyboard
 
@@ -117,6 +121,7 @@ loads its first puzzle.
 | Arrow keys | Move the selection |
 | `Escape` | Deselect |
 | `⌘↩` | Solve |
+| `⌘Z` | Undo the last edit |
 | `⌘⇧C`, `⌘⇧V` | Copy the grid, paste a puzzle |
 | `⌘N` | Clear the grid |
 

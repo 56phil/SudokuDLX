@@ -16,6 +16,11 @@ struct SudokuDLXApp: App {
         Button("Clear Grid") { model.clearAll() }
           .keyboardShortcut("n")
       }
+      CommandGroup(replacing: .undoRedo) {
+        Button("Undo") { model.undo() }
+          .keyboardShortcut("z", modifiers: .command)
+          .disabled(!model.canUndo)
+      }
       CommandMenu("Solver") {
         Button("Solve") { model.solve() }
           .keyboardShortcut(.return, modifiers: .command)

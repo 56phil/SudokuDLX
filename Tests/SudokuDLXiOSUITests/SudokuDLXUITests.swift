@@ -89,6 +89,37 @@ final class SudokuDLXUITests: XCTestCase {
     XCTAssertFalse(app.buttons["corpus-row-1"].exists)
   }
 
+  func testUndoRestoresThePreviousEntry() {
+    let app = XCUIApplication()
+    app.launch()
+
+    let grid = app.descendants(matching: .any)["Sudoku grid"]
+    XCTAssertTrue(grid.waitForExistence(timeout: 10))
+
+    grid.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.06)).tap()
+    app.buttons["8"].tap()
+    app.buttons["9"].tap()
+    XCTAssertEqual(Array(gridValue(in: app)).first, "9")
+
+    app.buttons["Undo"].tap()
+    XCTAssertEqual(Array(gridValue(in: app)).first, "8", "one undo should step back one edit")
+
+    app.buttons["Undo"].tap()
+    XCTAssertEqual(Array(gridValue(in: app)).first, "0", "the second undo should empty the cell")
+  }
+
+  func testUndoBringsBackAClearedGrid() {
+    let app = XCUIApplication()
+    app.launch()
+    XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
+
+    app.buttons["Clear"].tap()
+    XCTAssertEqual(gridValue(in: app), String(repeating: "0", count: 81))
+
+    app.buttons["Undo"].tap()
+    XCTAssertEqual(gridValue(in: app), platinumBlonde, "undo should restore the cleared puzzle")
+  }
+
   private func gridValue(in app: XCUIApplication) -> String {
     app.descendants(matching: .any)["Sudoku grid"].value as? String ?? ""
   }
