@@ -147,12 +147,15 @@ work there too, since the board is the same view.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs one macOS job: `swift build -c release` and
-`swift test` for the package, then the iOS UI tests against whichever iPhone
-simulator the runner has. It is one job because the arm64 runner pool here
-cancels jobs that never acquire a runner, and a second job only doubles the
-chance of losing the run. `main` is protected — it takes a pull request,
-requires the `macos` check, and merges are squash merges.
+`.github/workflows/ci.yml` runs one job on a **self-hosted runner on the
+maintainer's Mac** (`runs-on: [self-hosted, macOS, sudoku]`): `swift build -c
+release` and `swift test` for the package, then the iOS UI tests in a simulator.
+The hosted `macos-15` pool queued for the whole acquisition window and then
+cancelled the job often enough that the queue, not the build, was the cost.
+
+Fork pull requests wait for approval before they touch that machine, since a
+self-hosted runner executes the code it is given. `main` is protected — it takes
+a pull request, requires the `macos` check, and merges are squash merges.
 
 ## Acknowledgements
 

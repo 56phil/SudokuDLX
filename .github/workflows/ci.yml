@@ -15,17 +15,18 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# One macOS runner acquires both suites rather than two runners acquiring one
-# each. The arm64 macos-15 pool cancelled jobs that never found a runner three
-# times running ("not acquired by Runner of type hosted"), and every extra job
-# is another chance to lose the whole run to that. macos-14 is not an option:
-# this account rejects it ("macos-14-arm64-us-default is not supported").
+# Runs on the maintainer's own Mac (label `sudoku`): the hosted arm64 macos-15
+# pool queued jobs for the full acquisition window and then cancelled them
+# ("not acquired by Runner of type hosted") often enough to make every merge a
+# gamble. One job, both suites, no queue.
 #
-# A job cancelled for want of a runner is worth a re-run, not a code change.
+# The runner must be online; if it is not, this required check simply waits.
+# Fork pull requests are held for approval in the repository settings, since a
+# self-hosted runner executes whatever a pull request contains.
 jobs:
   macos:
     name: macos
-    runs-on: macos-15
+    runs-on: [self-hosted, macOS, sudoku]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
