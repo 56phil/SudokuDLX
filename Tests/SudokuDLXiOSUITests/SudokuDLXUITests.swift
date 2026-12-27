@@ -135,6 +135,35 @@ final class SudokuDLXUITests: XCTestCase {
     XCTAssertEqual(Array(gridValue(in: app)).first, "0", "the second undo should empty the cell")
   }
 
+  func testRedoReplaysAnUndoneEditAndStopsAtANewOne() {
+    let app = launchApp()
+    let grid = app.descendants(matching: .any)["Sudoku grid"]
+    XCTAssertTrue(grid.waitForExistence(timeout: 10))
+
+    let eight = "8" + platinumBlonde.dropFirst()
+    let nine = "9" + platinumBlonde.dropFirst()
+
+    grid.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.06)).tap()
+    app.buttons["8"].tap()
+    app.buttons["9"].tap()
+    assertGridBecomes(String(nine), in: app)
+
+    app.buttons["Undo"].tap()
+    assertGridBecomes(String(eight), in: app)
+    app.buttons["Undo"].tap()
+    assertGridBecomes(platinumBlonde, in: app)
+
+    app.buttons["Redo"].tap()
+    assertGridBecomes(String(eight), in: app)
+    app.buttons["Redo"].tap()
+    assertGridBecomes(String(nine), in: app)
+
+    // A fresh edit leaves nothing to redo: the branch it would have replayed is gone.
+    app.buttons["5"].tap()
+    assertGridBecomes("5" + platinumBlonde.dropFirst(), in: app)
+    XCTAssertFalse(app.buttons["Redo"].isEnabled, "a new edit should end the redo branch")
+  }
+
   func testUndoBringsBackAClearedGrid() {
     let app = launchApp()
     XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))

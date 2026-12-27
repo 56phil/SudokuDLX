@@ -27,8 +27,9 @@ SwiftUI.
   in, and **red** the moment a digit repeats in its row, column or box. The
   status line separates clues from entered digits.
 - Undo steps back through every edit, cell by cell, and brings back a grid that
-  *Clear* wiped. `⌘Z` on a Mac, the undo button in the iOS toolbar; loading a
-  different puzzle starts a fresh history.
+  *Clear* wiped; **Redo** replays what undo removed, until a new edit ends that
+  branch. `⌘Z` and `⇧⌘Z` on a Mac, two toolbar buttons on iOS; loading a different
+  puzzle starts a fresh history.
 - Follows the system appearance, or takes **System / Light / Dark** from
   **View ▸ Appearance** on a Mac and from the toolbar menu on iOS; the choice is
   remembered.
@@ -115,7 +116,7 @@ both a solution cap and a 2.5 s time limit.
 ```sh
 swift test                 # engine, model, corpus, history and sorting, 27 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 13 UI tests
+  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 14 UI tests
 ```
 
 The twenty-seven unit tests cover the wrapper and the engine through it:
@@ -143,6 +144,8 @@ date in the corpus row, and sorting by solve time pulls that puzzle to the top.
 | `Escape` | Deselect |
 | `⌘↩` | Solve |
 | `⌘Z` | Undo the last edit |
+| `⇧⌘Z` | Redo the undo |
+| `⌘B` | Open the corpus browser |
 | `⌘⇧C`, `⌘⇧V` | Copy the grid, paste a puzzle |
 | `⌘N` | Draw a new puzzle from the corpus |
 

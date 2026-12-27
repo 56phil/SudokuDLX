@@ -95,9 +95,19 @@ public final class BoardModel {
   }
 
   private var undoTimeline: [Snapshot] = []
+  /// Snapshots undone since the last edit, newest last.
+  private var redoTimeline: [Snapshot] = []
   private static let undoLimit = 200
 
   public var canUndo: Bool { !undoTimeline.isEmpty }
+  public var canRedo: Bool { !redoTimeline.isEmpty }
+
+  /// The corpus sheet, so a menu command and a panel button can both open it.
+  public var browserCorpus: Corpus?
+
+  public func openBundledCorpus() {
+    browserCorpus = CorpusLibrary.bundled()
+  }
 
   public var statusText: String {
     switch status {
@@ -159,8 +169,26 @@ public final class BoardModel {
   /// Puts the grid back the way it was before the last edit, including a Clear.
   public func undo() {
     guard let previous = undoTimeline.popLast() else { return }
+    redoTimeline.append(Snapshot(grid: grid, clues: clues))
+    if redoTimeline.count > Self.undoLimit {
+      redoTimeline.removeFirst()
+    }
     grid = previous.grid
     clues = previous.clues
+    sampleName = nil
+    invalidateSolutions()
+    persist()
+  }
+
+  /// Replays an undone edit, until the next edit makes that history moot.
+  public func redo() {
+    guard let next = redoTimeline.popLast() else { return }
+    undoTimeline.append(Snapshot(grid: grid, clues: clues))
+    if undoTimeline.count > Self.undoLimit {
+      undoTimeline.removeFirst()
+    }
+    grid = next.grid
+    clues = next.clues
     sampleName = nil
     invalidateSolutions()
     persist()
@@ -218,6 +246,7 @@ public final class BoardModel {
     sampleName = nil
     selected = nil
     undoTimeline.removeAll()
+    redoTimeline.removeAll()
     resetSolutions()
     startedAt = .now
     history.markLoaded(newGrid.digits)
@@ -289,6 +318,7 @@ public final class BoardModel {
   // MARK: Helpers
 
   private func pushUndo() {
+    redoTimeline.removeAll()
     undoTimeline.append(Snapshot(grid: grid, clues: clues))
     if undoTimeline.count > Self.undoLimit {
       undoTimeline.removeFirst()
