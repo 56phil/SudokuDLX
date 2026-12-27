@@ -49,27 +49,33 @@ public struct CorpusBrowserView: View {
 
   public var body: some View {
     NavigationStack {
-      List(matches, id: \.self) { index in
-        Button {
-          onSelect(corpus.puzzles[index])
-          dismiss()
-        } label: {
-          HStack(spacing: 12) {
-            GridThumbnail(grid: corpus.puzzles[index])
-              .frame(width: 44, height: 44)
-            VStack(alignment: .leading, spacing: 2) {
-              Text("Puzzle \(index + 1)")
-              Text("\(corpus.puzzles[index].clueCount) clues")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+      List {
+        Section {
+          ForEach(rows, id: \.self) { index in
+            Button {
+              onSelect(corpus.puzzles[index])
+              dismiss()
+            } label: {
+              HStack(spacing: 12) {
+                GridThumbnail(grid: corpus.puzzles[index])
+                  .frame(width: 44, height: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                  Text("Puzzle \(index + 1)")
+                  Text("\(corpus.puzzles[index].clueCount) clues")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+                Spacer()
+              }
             }
-            Spacer()
+            .accessibilityIdentifier("corpus-row-\(index)")
           }
+        } header: {
+          Text(headerText)
         }
-        .accessibilityIdentifier("corpus-row-\(index)")
       }
       .searchable(text: $query, prompt: "Digits in the puzzle")
-      .navigationTitle("\(corpus.name) — \(corpus.count) puzzles")
+      .navigationTitle(corpus.name)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
           Button("Close") { dismiss() }
@@ -79,9 +85,19 @@ public struct CorpusBrowserView: View {
     .frame(minWidth: 360, minHeight: 460)
   }
 
-  /// Capped so a search typed into an empty field does not ask the list for
-  /// thousands of rows at once; the count above reports what is really there.
+  /// Capped so an empty search field does not ask the list for thousands of
+  /// rows at once; the header reports how many really matched.
+  private var rows: [Int] {
+    Array(matches.prefix(2000))
+  }
+
   private var matches: [Int] {
-    Array(corpus.indices(matching: query).prefix(2000))
+    corpus.indices(matching: query)
+  }
+
+  private var headerText: String {
+    query.isEmpty
+      ? "\(corpus.count) puzzles"
+      : "\(matches.count) of \(corpus.count) matching"
   }
 }
