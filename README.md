@@ -45,7 +45,10 @@ SwiftUI.
   of search nodes the engine visits for the first solution (≤ 50 nodes easy,
   ≤ 400 difficult, above that very difficult — the cut-offs come from measuring
   the shipped corpus), the date it was last **opened** and **solved**, and the
-  best **time to solve**.
+  best **time to solve**. The list sorts by corpus order, difficulty, recently
+  opened, recently solved or fastest solved; choosing difficulty rates the whole
+  corpus once (about a third of a second) and caches the node counts, so the
+  order is complete rather than limited to what you have played.
 
 ## Build and run
 
@@ -108,12 +111,12 @@ both a solution cap and a 2.5 s time limit.
 ## Tests
 
 ```sh
-swift test                 # engine, model, corpus and history, 20 tests
+swift test                 # engine, model, corpus, history and sorting, 27 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 12 UI tests
+  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 13 UI tests
 ```
 
-The twenty unit tests cover the wrapper and the engine through it:
+The twenty-seven unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
 contradictory clues, malformed input, a completed grid being its own solution,
 conflict marking, the 81-digit round trip — plus corpus parsing, search, the
@@ -125,8 +128,8 @@ named after its index, a tap plus a pad digit writes the right cell and *Solve*
 leaves no blanks, *Clear* empties the grid, the corpus browser opens, loads its
 first puzzle and search narrows the list, undo steps back through two entries
 and restores a cleared grid, the appearance can be forced to dark, and a typed
-digit comes back after a relaunch, and a solved puzzle shows its difficulty and
-solve date in the corpus row.
+digit comes back after a relaunch, a solved puzzle shows its difficulty and solve
+date in the corpus row, and sorting by solve time pulls that puzzle to the top.
 
 ## Keyboard
 

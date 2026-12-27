@@ -237,6 +237,38 @@ final class SudokuDLXUITests: XCTestCase {
       "row should name a difficulty: \(label)")
   }
 
+  /// Sorting by solve time has to pull the only solved puzzle to the top, so the
+  /// test solves puzzle 2 — not puzzle 1, which already leads in corpus order —
+  /// and then expects row 1 first.
+  func testCorpusCanBeSortedBySolveTime() {
+    let secondPuzzle =
+      "000000000002009318408300726041200580089100003500090040000060491960810035000020000"
+    let app = launchApp(puzzle: secondPuzzle)
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
+
+    app.buttons["Solve"].tap()
+    XCTAssertTrue(app.staticTexts["Unique solution"].waitForExistence(timeout: 10))
+
+    app.buttons["Menu"].tap()
+    app.buttons["Browse bundled corpus"].tap()
+    XCTAssertTrue(app.buttons["corpus-row-0"].waitForExistence(timeout: 10))
+
+    app.buttons["Sort"].tap()
+    app.buttons["Fastest solved"].tap()
+
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = "corpus-sorted"
+    shot.lifetime = .keepAlways
+    add(shot)
+
+    let rows = app.buttons.matching(
+      NSPredicate(format: "identifier BEGINSWITH 'corpus-row-'"))
+    XCTAssertGreaterThan(rows.count, 2)
+    XCTAssertEqual(
+      rows.element(boundBy: 0).identifier, "corpus-row-1",
+      "the solved puzzle should lead once the list is sorted by solve time")
+  }
+
   private func gridValue(in app: XCUIApplication) -> String {
     app.descendants(matching: .any)["Sudoku grid"].value as? String ?? ""
   }

@@ -41,6 +41,7 @@ public struct CorpusBrowserView: View {
   public let onSelect: (SudokuDLXKit.Grid) -> Void
 
   @State private var query = ""
+  @State private var sort: CorpusSort = .corpus
   /// Node counts worked out on demand for the rows that come into view; the
   /// engine solves a puzzle in well under a millisecond, so a row costs less
   /// than the thumbnail beside it.
@@ -90,9 +91,26 @@ public struct CorpusBrowserView: View {
       .searchable(text: $query, prompt: "Digits in the puzzle")
       .navigationTitle(corpus.name)
       .toolbar {
+        ToolbarItem(placement: .primaryAction) {
+          Menu {
+            Picker("Sort by", selection: $sort) {
+              ForEach(CorpusSort.allCases) { order in
+                Text(order.title).tag(order)
+              }
+            }
+            .pickerStyle(.inline)
+          } label: {
+            Label("Sort", systemImage: "arrow.up.arrow.down")
+          }
+        }
         ToolbarItem(placement: .confirmationAction) {
           Button("Close") { dismiss() }
         }
+      }
+      // Sorting by difficulty needs every node count, not just the visible
+      // rows', so the whole corpus is rated once when that order is chosen.
+      .task(id: sort) {
+        if sort == .difficulty { await rateEverything() }
       }
     }
     .frame(minWidth: 360, minHeight: 460)
@@ -105,7 +123,7 @@ public struct CorpusBrowserView: View {
   }
 
   private var matches: [Int] {
-    corpus.indices(matching: query)
+    corpus.indices(matching: query, sortedBy: sort, history: history, iterations: iterations)
   }
 
   private var headerText: String {
@@ -152,6 +170,24 @@ public struct CorpusBrowserView: View {
     case .veryDifficult: .red
     case nil: .secondary
     }
+  }
+
+  /// Rates every puzzle that has no node count yet, off the main actor, and
+  /// folds the results into one history write.
+  private func rateEverything() async {
+    let missing = corpus.puzzles.indices.filter { difficulty(for: $0) == nil }
+    guard !missing.isEmpty else { return }
+    let puzzles = missing.map { corpus.puzzles[$0] }
+    let values = await Task.detached(priority: .utility) {
+      puzzles.map { Solver.solve($0, maxSolutions: 1).iterations }
+    }.value
+
+    var pairs: [String: Int] = [:]
+    for (offset, index) in missing.enumerated() {
+      iterations[index] = values[offset]
+      pairs[corpus.puzzles[index].digits] = values[offset]
+    }
+    history?.cacheIterations(pairs)
   }
 
   private func accessibilityLabel(for index: Int) -> String {
