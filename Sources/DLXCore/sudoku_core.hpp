@@ -29,6 +29,8 @@ struct SolveReport {
   bool timedOut = false;
   // True when the clues contradict one another; nothing was searched.
   bool contradictoryClues = false;
+  // Search nodes visited, which is what the difficulty buckets are based on.
+  std::size_t iterations = 0;
 };
 
 // Solves an 81-digit puzzle. `maxSolutions` bounds the enumeration and

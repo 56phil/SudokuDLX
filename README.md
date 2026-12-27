@@ -41,6 +41,11 @@ SwiftUI.
   opens in a searchable list — clue-pattern thumbnail, clue count, tap to load.
   Any puzzle file can be opened the same way: 81-digit lines, `puzzle,solution`
   lines, or a results file with `#` markers.
+- Each corpus row also carries its history: **difficulty 1–3** from the number
+  of search nodes the engine visits for the first solution (≤ 50 nodes easy,
+  ≤ 400 difficult, above that very difficult — the cut-offs come from measuring
+  the shipped corpus), the date it was last **opened** and **solved**, and the
+  best **time to solve**.
 
 ## Build and run
 
@@ -103,12 +108,12 @@ both a solution cap and a 2.5 s time limit.
 ## Tests
 
 ```sh
-swift test                 # engine, model and corpus, 15 tests
+swift test                 # engine, model, corpus and history, 20 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 11 UI tests
+  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 12 UI tests
 ```
 
-The fifteen unit tests cover the wrapper and the engine through it:
+The twenty unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
 contradictory clues, malformed input, a completed grid being its own solution,
 conflict marking, the 81-digit round trip — plus corpus parsing, search, the
@@ -120,7 +125,8 @@ named after its index, a tap plus a pad digit writes the right cell and *Solve*
 leaves no blanks, *Clear* empties the grid, the corpus browser opens, loads its
 first puzzle and search narrows the list, undo steps back through two entries
 and restores a cleared grid, the appearance can be forced to dark, and a typed
-digit comes back after a relaunch.
+digit comes back after a relaunch, and a solved puzzle shows its difficulty and
+solve date in the corpus row.
 
 ## Keyboard
 

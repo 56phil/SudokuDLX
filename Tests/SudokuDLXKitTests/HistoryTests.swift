@@ -1,0 +1,76 @@
+import SudokuDLXKit
+import XCTest
+
+final class HistoryTests: XCTestCase {
+  func testDifficultyBuckets() {
+    XCTAssertEqual(Difficulty(iterations: 0), .easy)
+    XCTAssertEqual(Difficulty(iterations: 50), .easy)
+    XCTAssertEqual(Difficulty(iterations: 51), .difficult)
+    XCTAssertEqual(Difficulty(iterations: 400), .difficult)
+    XCTAssertEqual(Difficulty(iterations: 401), .veryDifficult)
+    XCTAssertEqual(Difficulty(iterations: 100_000), .veryDifficult)
+  }
+
+  func testDifficultyLevelsAreOneTwoThree() {
+    XCTAssertEqual(Difficulty.easy.level, 1)
+    XCTAssertEqual(Difficulty.difficult.level, 2)
+    XCTAssertEqual(Difficulty.veryDifficult.level, 3)
+    XCTAssertTrue(Difficulty.easy < Difficulty.veryDifficult)
+  }
+
+  func testSolveIterationsAreReported() throws {
+    let platinum = try XCTUnwrap(
+      Grid(
+        digits: "000000012000000003002300400001800005060070800000009000008500000900040500470006000")
+    )
+    let report = Solver.solve(platinum, maxSolutions: 1)
+    XCTAssertGreaterThan(report.iterations, 0, "the engine should count its search nodes")
+    XCTAssertNotNil(report.iterations as Int?)
+  }
+
+  func testHistoryRemembersLoadsAndSolves() throws {
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: "history-tests"))
+    defaults.removePersistentDomain(forName: "history-tests")
+    let history = CorpusHistory(defaults: defaults)
+    let digits = String(repeating: "0", count: 80) + "1"
+
+    XCTAssertNil(history.record(for: digits))
+
+    let loaded = Date(timeIntervalSince1970: 1_800_000_000)
+    history.markLoaded(digits, at: loaded)
+    XCTAssertEqual(history.record(for: digits)?.lastLoaded, loaded)
+
+    let solved = Date(timeIntervalSince1970: 1_800_000_100)
+    history.markSolved(digits, seconds: 12.5, iterations: 900, at: solved)
+    let record = try XCTUnwrap(history.record(for: digits))
+    XCTAssertEqual(record.lastSolved, solved)
+    XCTAssertEqual(record.solveSeconds, 12.5)
+    XCTAssertEqual(record.difficulty, .veryDifficult)
+
+    // A second, slower solve keeps the best time and the latest timestamp.
+    history.markSolved(digits, seconds: 30, iterations: 40, at: solved.addingTimeInterval(60))
+    let updated = try XCTUnwrap(history.record(for: digits))
+    XCTAssertEqual(updated.solveSeconds, 12.5, "the best time should be kept")
+    XCTAssertEqual(updated.difficulty, .easy, "the difficulty follows the latest solve")
+    XCTAssertEqual(updated.lastSolved, solved.addingTimeInterval(60))
+
+    // A fresh store reads the same records back.
+    let reloaded = CorpusHistory(defaults: defaults)
+    XCTAssertEqual(reloaded.record(for: digits), updated)
+
+    defaults.removePersistentDomain(forName: "history-tests")
+  }
+
+  func testIterationCacheDoesNotOverwriteASolve() throws {
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: "history-tests"))
+    defaults.removePersistentDomain(forName: "history-tests")
+    let history = CorpusHistory(defaults: defaults)
+    let digits = String(repeating: "0", count: 80) + "2"
+
+    history.markSolved(digits, seconds: 3, iterations: 700)
+    history.cacheIterations(5, for: digits)
+    XCTAssertEqual(history.record(for: digits)?.iterations, 700)
+
+    defaults.removePersistentDomain(forName: "history-tests")
+  }
+}

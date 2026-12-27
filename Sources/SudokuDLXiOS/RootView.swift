@@ -94,7 +94,7 @@ struct RootView: View {
       }
     }
     .sheet(item: $corpus) { corpus in
-      CorpusBrowserView(corpus: corpus) { grid in
+      CorpusBrowserView(corpus: corpus, history: model.history) { grid in
         model.load(grid)
       }
     }

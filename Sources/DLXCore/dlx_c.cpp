@@ -24,12 +24,16 @@ bool readPuzzle(const char *puzzle81, std::string &out) {
 } // namespace
 
 int dlx_solve_puzzle(const char *puzzle81, int maxSolutions, int timeLimitMs,
-                     unsigned char *out, int *outCount, int *timedOut) {
+                     unsigned char *out, int *outCount, int *timedOut,
+                     unsigned long long *iterations) {
   if (outCount != nullptr) {
     *outCount = 0;
   }
   if (timedOut != nullptr) {
     *timedOut = 0;
+  }
+  if (iterations != nullptr) {
+    *iterations = 0;
   }
   std::string puzzle;
   if (!readPuzzle(puzzle81, puzzle) || out == nullptr || maxSolutions < 1) {
@@ -62,6 +66,9 @@ int dlx_solve_puzzle(const char *puzzle81, int maxSolutions, int timeLimitMs,
   }
   if (timedOut != nullptr) {
     *timedOut = report.timedOut ? 1 : 0;
+  }
+  if (iterations != nullptr) {
+    *iterations = static_cast<unsigned long long>(report.iterations);
   }
   return DLX_OK;
 }

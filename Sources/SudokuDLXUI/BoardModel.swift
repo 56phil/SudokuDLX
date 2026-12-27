@@ -40,6 +40,13 @@ public final class BoardModel {
   public var sampleName: String?
   public var samples: [Sample] = []
 
+  /// Per-puzzle history: when each corpus puzzle was opened and solved, how
+  /// long the solve took and how many nodes it cost.
+  public let history = CorpusHistory()
+
+  /// When the puzzle on screen was loaded, for the person's own solve time.
+  private var startedAt = Date.now
+
   /// Which cells held a given digit when the puzzle was loaded. A digit the
   /// person types later is not a clue, even in the same cell.
   public private(set) var clues: [Bool] = Array(repeating: false, count: Grid.cellCount)
@@ -52,6 +59,9 @@ public final class BoardModel {
     samples = Self.loadSamples()
     if ProcessInfo.processInfo.arguments.contains("-reset-session") {
       Self.clearSession()
+    }
+    if ProcessInfo.processInfo.arguments.contains("-reset-history") {
+      history.removeAll()
     }
     // A fixed puzzle from the command line makes the UI tests deterministic.
     if let fixed = UserDefaults.standard.string(forKey: "puzzle"),
@@ -121,6 +131,7 @@ public final class BoardModel {
     clues[index] = false
     sampleName = nil
     invalidateSolutions()
+    recordIfSolvedByHand()
     persist()
   }
 
@@ -132,6 +143,17 @@ public final class BoardModel {
     sampleName = nil
     invalidateSolutions()
     persist()
+  }
+
+  /// A puzzle completed by hand is a solve too: the time is how long the grid
+  /// has been on screen, and the node count comes from the engine.
+  private func recordIfSolvedByHand() {
+    guard grid.isSolved else { return }
+    let iterations = Solver.solve(grid, maxSolutions: 1).iterations
+    history.markSolved(
+      grid.digits,
+      seconds: Date.now.timeIntervalSince(startedAt),
+      iterations: iterations)
   }
 
   /// Puts the grid back the way it was before the last edit, including a Clear.
@@ -161,6 +183,7 @@ public final class BoardModel {
     }
     grid.clear()
     clues = Array(repeating: false, count: Grid.cellCount)
+    startedAt = .now
     selected = 0
     sampleName = nil
     solutions = []
@@ -196,6 +219,8 @@ public final class BoardModel {
     selected = nil
     undoTimeline.removeAll()
     resetSolutions()
+    startedAt = .now
+    history.markLoaded(newGrid.digits)
     persist()
   }
 
@@ -220,6 +245,10 @@ public final class BoardModel {
       status = report.timedOut ? .timedOut : .noSolution
     } else {
       status = .solved
+      // The difficulty buckets are calibrated on finding the first solution, so
+      // the recorded node count comes from that search whatever the cap was.
+      let iterations = Solver.solve(grid, maxSolutions: 1).iterations
+      history.markSolved(grid.digits, seconds: report.elapsed, iterations: iterations)
     }
   }
 

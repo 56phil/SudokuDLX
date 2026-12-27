@@ -49,6 +49,12 @@ public:
     return timedOut_;
   }
 
+  // Search nodes visited by the last `solve`: one per recursion entry. The
+  // corpus difficulty buckets are based on it.
+  [[nodiscard]] std::size_t nodes() const {
+    return searchNodes_;
+  }
+
 private:
   // The deadline is sampled once every this many search nodes: a clock read
   // costs more than a node visit, so checking it per node dominates the search.
@@ -82,6 +88,7 @@ private:
   std::size_t maxSolutions_ = 0;
   Clock::time_point deadline_ = Clock::time_point::max();
   int nodesUntilClockCheck_ = 0;
+  std::size_t searchNodes_ = 0;
   bool timedOut_ = false;
 };
 

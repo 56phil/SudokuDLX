@@ -19,7 +19,9 @@ final class SudokuDLXUITests: XCTestCase {
   ) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments += ["-appearance", "system"]
-    if resetSession { app.launchArguments.append("-reset-session") }
+    if resetSession {
+      app.launchArguments += ["-reset-session", "-reset-history"]
+    }
     if let puzzle { app.launchArguments += ["-puzzle", puzzle] }
     app.launch()
     return app
@@ -205,6 +207,34 @@ final class SudokuDLXUITests: XCTestCase {
     XCTAssertEqual(
       Array(gridValue(in: app)).first, "8",
       "the digit should come back with the session, not be replaced by a new puzzle")
+  }
+
+  /// The corpus list has to say how hard a puzzle is and whether it has been
+  /// solved, which is only true once the history recorded a solve.
+  func testCorpusRowShowsDifficultyAndHistory() {
+    let corpusFirst =
+      "000000000000472603030086000605000302014863075009000001502001000093600020067238040"
+    let app = launchApp(puzzle: corpusFirst)
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
+
+    app.buttons["Solve"].tap()
+    XCTAssertTrue(app.staticTexts["Unique solution"].waitForExistence(timeout: 10))
+
+    app.buttons["Menu"].tap()
+    app.buttons["Browse bundled corpus"].tap()
+    let row = app.buttons["corpus-row-0"]
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = "corpus-history"
+    shot.lifetime = .keepAlways
+    add(shot)
+
+    let label = row.label
+    XCTAssertTrue(label.contains("last solved"), label)
+    XCTAssertTrue(
+      ["Easy", "Difficult", "Very difficult"].contains { label.contains($0) },
+      "row should name a difficulty: \(label)")
   }
 
   private func gridValue(in app: XCUIApplication) -> String {
