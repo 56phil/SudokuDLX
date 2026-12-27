@@ -772,11 +772,13 @@ public final class BoardModel {
       let digits = defaults.string(forKey: SessionKey.grid),
       let saved = Grid(digits: digits)
     else { return false }
-    // Read the mask and the notes before `load`, which persists the grid with
-    // every filled cell treated as a clue and empty notes, overwriting both.
+    // Read the mask, notes, name and clock before `load`, which persists the
+    // grid with every filled cell treated as a clue, empty notes, no name and a
+    // clock at zero, overwriting all of them.
     let mask = defaults.string(forKey: SessionKey.clues)
     let notes = defaults.string(forKey: SessionKey.candidates)
     let puzzle = defaults.string(forKey: SessionKey.puzzle)
+    let name = defaults.string(forKey: SessionKey.name)
     let elapsed = defaults.double(forKey: SessionKey.elapsed)
     load(saved)
     if let puzzle { puzzleDigits = puzzle }
@@ -786,7 +788,7 @@ public final class BoardModel {
     if let notes, let restored = Self.decodeCandidates(notes) {
       candidates = restored
     }
-    sampleName = defaults.string(forKey: SessionKey.name)
+    sampleName = name
     // `load` starts the clock at zero; the puzzle was already under way, so
     // resume from the banked time instead of counting from nothing.
     bankedTime = elapsed
