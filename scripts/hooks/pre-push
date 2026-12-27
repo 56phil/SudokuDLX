@@ -1,0 +1,18 @@
+#!/bin/bash
+# Runs the same checks CI runs, before the push leaves this Mac. Installed by
+# scripts/install-hooks.sh, which points core.hooksPath here.
+#
+#   SKIP_CHECKS=1 git push   skip once
+#   CHECK_UI=1 git push      include the iOS UI suite (~2 minutes)
+set -euo pipefail
+
+if [ "${SKIP_CHECKS:-0}" = "1" ]; then
+  echo "pre-push: checks skipped (SKIP_CHECKS=1)"
+  exit 0
+fi
+
+root=$(git rev-parse --show-toplevel)
+if [ "${CHECK_UI:-0}" = "1" ]; then
+  exec "$root/scripts/check.sh" --ui
+fi
+exec "$root/scripts/check.sh"
