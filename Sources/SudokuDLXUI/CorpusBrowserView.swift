@@ -85,6 +85,9 @@ public struct CorpusBrowserView: View {
                 Spacer()
                 trailing(for: index)
               }
+              // Without this the plain button only reacts inside its labels, so
+              // most of the row is dead to a click — and to a UI test's tap.
+              .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("corpus-row-\(index)")
