@@ -22,17 +22,30 @@ SwiftUI.
   proving a puzzle is *not* unique costs one extra answer rather than the whole
   enumeration.
 - Solutions are timed per solve and navigable with the chevrons.
-- Clues stay bold and neutral; the digits the solver filled in are drawn in the
-  accent colour, and a clash between clues is marked red as you type.
+- Digits are coloured by origin: **grey** for the puzzle's own clues, **black**
+  (white in dark mode) for what you type, **blue** for what the solver filled
+  in, and **red** the moment a digit repeats in its row, column or box. The
+  status line separates clues from entered digits.
 - Undo steps back through every edit, cell by cell, and brings back a grid that
   *Clear* wiped. `⌘Z` on a Mac, the undo button in the iOS toolbar; loading a
   different puzzle starts a fresh history.
+- Follows the system appearance, or takes **System / Light / Dark** from
+  **View ▸ Appearance** on a Mac and from the toolbar menu on iOS; the choice is
+  remembered.
+- Opens on a **random puzzle from the corpus**, not a fixed one. The grid, your
+  entries and the puzzle's name are saved as you go and restored on the next
+  launch; **New puzzle** (`⌘N` on a Mac, the toolbar menu on iOS) draws another.
 - Copy a grid out as 81 digits, or paste one in.
 - Ten bundled samples, including Platinum Blonde and AI Escargot.
 - A **puzzle corpus**: the 7,463-puzzle `r5M.txt` set ships with the app and
   opens in a searchable list — clue-pattern thumbnail, clue count, tap to load.
   Any puzzle file can be opened the same way: 81-digit lines, `puzzle,solution`
   lines, or a results file with `#` markers.
+- Each corpus row also carries its history: **difficulty 1–3** from the number
+  of search nodes the engine visits for the first solution (≤ 50 nodes easy,
+  ≤ 400 difficult, above that very difficult — the cut-offs come from measuring
+  the shipped corpus), the date it was last **opened** and **solved**, and the
+  best **time to solve**.
 
 ## Build and run
 
@@ -95,22 +108,25 @@ both a solution cap and a 2.5 s time limit.
 ## Tests
 
 ```sh
-swift test                 # engine, model and corpus, 15 tests
+swift test                 # engine, model, corpus and history, 20 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 7 UI tests
+  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 12 UI tests
 ```
 
-The fifteen unit tests cover the wrapper and the engine through it:
+The twenty unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
 contradictory clues, malformed input, a completed grid being its own solution,
 conflict marking, the 81-digit round trip — plus corpus parsing, search, the
 bundled count and reading a file from disk.
 
-The iOS UI tests drive the real app in the simulator: the sample set loads from
-the resource bundle, a tap plus a pad digit writes the right cell and *Solve*
+The iOS UI tests drive the real app in the simulator: the sample menu loads a
+puzzle from the resource bundle, a new puzzle is drawn from the corpus and
+named after its index, a tap plus a pad digit writes the right cell and *Solve*
 leaves no blanks, *Clear* empties the grid, the corpus browser opens, loads its
-first puzzle and search narrows the list, and undo steps back through two
-entries and restores a cleared grid.
+first puzzle and search narrows the list, undo steps back through two entries
+and restores a cleared grid, the appearance can be forced to dark, and a typed
+digit comes back after a relaunch, and a solved puzzle shows its difficulty and
+solve date in the corpus row.
 
 ## Keyboard
 
@@ -123,7 +139,7 @@ entries and restores a cleared grid.
 | `⌘↩` | Solve |
 | `⌘Z` | Undo the last edit |
 | `⌘⇧C`, `⌘⇧V` | Copy the grid, paste a puzzle |
-| `⌘N` | Clear the grid |
+| `⌘N` | Draw a new puzzle from the corpus |
 
 On iPhone and iPad the number pad replaces the keyboard; the toolbar carries the
 sample menu, paste and clear. With a hardware keyboard attached, the Mac keys
@@ -131,12 +147,15 @@ work there too, since the board is the same view.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs one macOS job: `swift build -c release` and
-`swift test` for the package, then the iOS UI tests against whichever iPhone
-simulator the runner has. It is one job because the arm64 runner pool here
-cancels jobs that never acquire a runner, and a second job only doubles the
-chance of losing the run. `main` is protected — it takes a pull request,
-requires the `macos` check, and merges are squash merges.
+`.github/workflows/ci.yml` runs one job on a **self-hosted runner on the
+maintainer's Mac** (`runs-on: [self-hosted, macOS, sudoku]`): `swift build -c
+release` and `swift test` for the package, then the iOS UI tests in a simulator.
+The hosted `macos-15` pool queued for the whole acquisition window and then
+cancelled the job often enough that the queue, not the build, was the cost.
+
+Fork pull requests wait for approval before they touch that machine, since a
+self-hosted runner executes the code it is given. `main` is protected — it takes
+a pull request, requires the `macos` check, and merges are squash merges.
 
 ## Acknowledgements
 

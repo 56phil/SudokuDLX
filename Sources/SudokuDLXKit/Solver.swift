@@ -13,6 +13,8 @@ public struct SolveReport: Sendable {
   /// True when the clues repeat a value in a row, column or box, so the grid
   /// was rejected without a search.
   public let contradictoryClues: Bool
+  /// Search nodes the engine visited; the corpus difficulty buckets use it.
+  public let iterations: Int
 
   public var count: Int { solutions.count }
 }
@@ -30,24 +32,28 @@ public enum Solver {
     var buffer = [UInt8](repeating: 0, count: capacity * Grid.cellCount)
     var written: Int32 = 0
     var timedOut: Int32 = 0
+    var iterations: UInt64 = 0
     let milliseconds = timeLimit <= 0 ? 0 : Int32((timeLimit * 1000).rounded())
 
     let start = ContinuousClock.now
     let status = grid.digits.withCString { puzzle in
       buffer.withUnsafeMutableBufferPointer { out in
         dlx_solve_puzzle(
-          puzzle, Int32(capacity), milliseconds, out.baseAddress, &written, &timedOut)
+          puzzle, Int32(capacity), milliseconds, out.baseAddress, &written, &timedOut,
+          &iterations)
       }
     }
     let elapsed = start.duration(to: .now).timeInterval
 
     if status == DLX_ERR_CONTRADICTORY {
       return SolveReport(
-        solutions: [], elapsed: elapsed, timedOut: false, contradictoryClues: true)
+        solutions: [], elapsed: elapsed, timedOut: false, contradictoryClues: true,
+        iterations: 0)
     }
     guard status == DLX_OK else {
       return SolveReport(
-        solutions: [], elapsed: elapsed, timedOut: false, contradictoryClues: false)
+        solutions: [], elapsed: elapsed, timedOut: false, contradictoryClues: false,
+        iterations: 0)
     }
 
     var solutions: [Grid] = []
@@ -64,7 +70,8 @@ public enum Solver {
       solutions: solutions,
       elapsed: elapsed,
       timedOut: timedOut != 0,
-      contradictoryClues: false)
+      contradictoryClues: false,
+      iterations: Int(iterations))
   }
 }
 

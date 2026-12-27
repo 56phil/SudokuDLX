@@ -21,9 +21,11 @@ enum {
 // `maxSolutions * 81` bytes; each grid is 81 digits in row-major order.
 // `*outCount` receives the number of grids written and `*timedOut` is set when
 // the search hit `timeLimitMs` (a non-positive limit means no limit) and the
-// results may therefore be incomplete.
+// results may therefore be incomplete. `*iterations`, when not null, receives
+// the number of search nodes the engine visited.
 int dlx_solve_puzzle(const char *puzzle81, int maxSolutions, int timeLimitMs,
-                     unsigned char *out, int *outCount, int *timedOut);
+                     unsigned char *out, int *outCount, int *timedOut,
+                     unsigned long long *iterations);
 
 // Returns 1 when a value is repeated in a row, column or box.
 int dlx_clues_conflict(const char *puzzle81);

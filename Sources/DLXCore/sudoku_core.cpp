@@ -198,6 +198,7 @@ SolveReport solve(const std::string &rawPuzzle, std::size_t maxSolutions,
       solver.solve(maxSolutions, deadline);
 
   report.timedOut = solver.timedOut();
+  report.iterations = solver.nodes();
   report.solutions.reserve(covers.size());
   for (const std::vector<int> &cover : covers) {
     Grid solved = {};

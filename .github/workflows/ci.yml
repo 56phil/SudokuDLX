@@ -1,25 +1,33 @@
 name: ci
 
 on:
-  push:
-    branches: [main]
+  # Pull requests only: a squash merge puts exactly the tested commit on main,
+  # so a second run for the push event was pure duplication in a queue that is
+  # already the bottleneck. Docs-only changes do not need a macOS runner.
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - ".gitignore"
+      - "LICENSE"
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# One macOS runner acquires both suites rather than two runners acquiring one
-# each. The arm64 macos-15 pool cancelled jobs that never found a runner three
-# times running ("not acquired by Runner of type hosted"), and every extra job
-# is another chance to lose the whole run to that. macos-14 is not an option:
-# this account rejects it ("macos-14-arm64-us-default is not supported").
+# Runs on the maintainer's own Mac (label `sudoku`): the hosted arm64 macos-15
+# pool queued jobs for the full acquisition window and then cancelled them
+# ("not acquired by Runner of type hosted") often enough to make every merge a
+# gamble. One job, both suites, no queue.
 #
-# A job cancelled for want of a runner is worth a re-run, not a code change.
+# The runner must be online; if it is not, this required check simply waits.
+# Fork pull requests are held for approval in the repository settings, since a
+# self-hosted runner executes whatever a pull request contains.
 jobs:
   macos:
     name: macos
-    runs-on: macos-15
+    runs-on: [self-hosted, macOS, sudoku]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
@@ -33,6 +41,18 @@ jobs:
           xcodebuild -version
           swift --version
 
+      # Only the package manager's own download/checkout caches: the build
+      # products are cheap to regenerate and would make the archive large.
+      - name: Cache SwiftPM
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build/repositories
+            .build/artifacts
+            .build/checkouts
+          key: swiftpm-${{ runner.os }}-${{ hashFiles('Package.swift') }}
+          restore-keys: swiftpm-${{ runner.os }}-
+
       # The package: engine, model and shared UI, plus the macOS app it builds.
       - name: Build package
         run: swift build -c release
@@ -40,23 +60,42 @@ jobs:
         run: swift test
 
       # The iOS app, driven the way a user drives it: the UI tests in a simulator.
-      - name: Pick an available iPhone simulator
+      # A UDID, not a name: asking for `name=iPhone 17 Pro` makes xcodebuild pin
+      # OS:latest, and the newest runtime need not carry every device name,
+      # which is exactly how the first self-hosted run failed. The UDID of a
+      # device that exists on the newest runtime cannot mismatch.
+      - name: Pick the newest iPhone simulator
         id: device
         run: |
-          name=$(xcrun simctl list devices available |
-            grep -Eo 'iPhone [0-9]+( Pro Max| Pro| Plus| mini)?' | head -1)
-          if [ -z "$name" ]; then
+          udid=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          def version(runtime):
+              tag = runtime.split("iOS-")[-1].replace("-", ".")
+              return tuple(int(part) for part in tag.split(".") if part.isdigit())
+          best = None
+          for runtime, entries in devices.items():
+              if "iOS-" not in runtime:
+                  continue
+              for entry in entries:
+                  if entry.get("isAvailable") and entry["name"].startswith("iPhone"):
+                      key = version(runtime)
+                      if best is None or key > best[0]:
+                          best = (key, entry["udid"], entry["name"], runtime)
+          print(best[1] if best else "")
+          ')
+          if [ -z "$udid" ]; then
             echo "no iPhone simulator found" >&2
             xcrun simctl list devices available >&2
             exit 1
           fi
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "Using $name"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          echo "Using simulator $udid"
       - name: Build and run iOS UI tests
         run: |
           xcodebuild -project SudokuDLXiOS.xcodeproj \
             -scheme SudokuDLXiOS \
-            -destination "platform=iOS Simulator,name=${{ steps.device.outputs.name }}" \
+            -destination "platform=iOS Simulator,id=${{ steps.device.outputs.udid }}" \
             -derivedDataPath .build/ios \
             CODE_SIGNING_ALLOWED=NO \
             test

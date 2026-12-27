@@ -40,12 +40,40 @@ public final class BoardModel {
   public var sampleName: String?
   public var samples: [Sample] = []
 
+  /// Per-puzzle history: when each corpus puzzle was opened and solved, how
+  /// long the solve took and how many nodes it cost.
+  public let history = CorpusHistory()
+
+  /// When the puzzle on screen was loaded, for the person's own solve time.
+  private var startedAt = Date.now
+
+  /// Which cells held a given digit when the puzzle was loaded. A digit the
+  /// person types later is not a clue, even in the same cell.
+  public private(set) var clues: [Bool] = Array(repeating: false, count: Grid.cellCount)
+
+  public func isClue(_ index: Int) -> Bool {
+    clues.indices.contains(index) && clues[index]
+  }
+
   public init() {
     samples = Self.loadSamples()
-    if let first = samples.first {
-      grid = first.puzzle
-      sampleName = first.name
+    if ProcessInfo.processInfo.arguments.contains("-reset-session") {
+      Self.clearSession()
     }
+    if ProcessInfo.processInfo.arguments.contains("-reset-history") {
+      history.removeAll()
+    }
+    // A fixed puzzle from the command line makes the UI tests deterministic.
+    if let fixed = UserDefaults.standard.string(forKey: "puzzle"),
+      let parsed = Grid(digits: fixed)
+    {
+      load(parsed)
+      return
+    }
+    if restoreSession() {
+      return
+    }
+    loadRandomPuzzle()
   }
 
   public var board: Grid {
@@ -59,8 +87,14 @@ public final class BoardModel {
   public var canStepSolutions: Bool { showsSolution && solutions.count > 1 }
 
   /// Whole-grid snapshots, oldest first. A copy of 81 bytes per keystroke is
-  /// cheaper to get right than per-cell deltas and covers Clear as well.
-  private var undoTimeline: [Grid] = []
+  /// cheaper to get right than per-cell deltas and covers Clear as well; the
+  /// clue mask travels with the grid so undo restores both.
+  private struct Snapshot {
+    let grid: Grid
+    let clues: [Bool]
+  }
+
+  private var undoTimeline: [Snapshot] = []
   private static let undoLimit = 200
 
   public var canUndo: Bool { !undoTimeline.isEmpty }
@@ -68,7 +102,11 @@ public final class BoardModel {
   public var statusText: String {
     switch status {
     case .ready:
-      return grid.clueCount == 0 ? "Empty grid" : "\(grid.clueCount) clues"
+      let clueCount = clues.count { $0 }
+      let filled = grid.cells.count { $0 != 0 }
+      if filled == 0 { return "Empty grid" }
+      let entered = filled - clueCount
+      return entered == 0 ? "\(clueCount) clues" : "\(clueCount) clues · \(entered) entered"
     case .contradictoryClues:
       return "Contradictory clues: no solution."
     case .noSolution:
@@ -90,24 +128,42 @@ public final class BoardModel {
     guard let index = selected, !showsSolution, grid[index] != value else { return }
     pushUndo()
     grid[index] = value
+    clues[index] = false
     sampleName = nil
     invalidateSolutions()
+    recordIfSolvedByHand()
+    persist()
   }
 
   public func clearSelected() {
     guard let index = selected, !showsSolution, grid[index] != 0 else { return }
     pushUndo()
     grid[index] = 0
+    clues[index] = false
     sampleName = nil
     invalidateSolutions()
+    persist()
+  }
+
+  /// A puzzle completed by hand is a solve too: the time is how long the grid
+  /// has been on screen, and the node count comes from the engine.
+  private func recordIfSolvedByHand() {
+    guard grid.isSolved else { return }
+    let iterations = Solver.solve(grid, maxSolutions: 1).iterations
+    history.markSolved(
+      grid.digits,
+      seconds: Date.now.timeIntervalSince(startedAt),
+      iterations: iterations)
   }
 
   /// Puts the grid back the way it was before the last edit, including a Clear.
   public func undo() {
     guard let previous = undoTimeline.popLast() else { return }
-    grid = previous
+    grid = previous.grid
+    clues = previous.clues
     sampleName = nil
     invalidateSolutions()
+    persist()
   }
 
   public func moveSelection(row: Int, column: Int) {
@@ -126,25 +182,46 @@ public final class BoardModel {
       pushUndo()
     }
     grid.clear()
+    clues = Array(repeating: false, count: Grid.cellCount)
+    startedAt = .now
     selected = 0
     sampleName = nil
     solutions = []
     showsSolution = false
     status = .ready
     elapsed = 0
+    persist()
   }
 
   public func load(_ sample: Sample) {
     load(sample.puzzle)
     sampleName = sample.name
+    persist()
+  }
+
+  /// Draws a puzzle from the bundled corpus. This is what the app opens with
+  /// once there is no saved session.
+  public func loadRandomPuzzle() {
+    guard let corpus = Self.corpus(), corpus.count > 0 else {
+      if let first = samples.first { load(first) }
+      return
+    }
+    let index = Int.random(in: 0..<corpus.count)
+    load(corpus.puzzles[index])
+    sampleName = "Puzzle \(index + 1)"
+    persist()
   }
 
   public func load(_ newGrid: Grid) {
     grid = newGrid
+    clues = newGrid.cells.map { $0 != 0 }
     sampleName = nil
     selected = nil
     undoTimeline.removeAll()
     resetSolutions()
+    startedAt = .now
+    history.markLoaded(newGrid.digits)
+    persist()
   }
 
   @discardableResult
@@ -168,6 +245,10 @@ public final class BoardModel {
       status = report.timedOut ? .timedOut : .noSolution
     } else {
       status = .solved
+      // The difficulty buckets are calibrated on finding the first solution, so
+      // the recorded node count comes from that search whatever the cap was.
+      let iterations = Solver.solve(grid, maxSolutions: 1).iterations
+      history.markSolved(grid.digits, seconds: report.elapsed, iterations: iterations)
     }
   }
 
@@ -208,7 +289,7 @@ public final class BoardModel {
   // MARK: Helpers
 
   private func pushUndo() {
-    undoTimeline.append(grid)
+    undoTimeline.append(Snapshot(grid: grid, clues: clues))
     if undoTimeline.count > Self.undoLimit {
       undoTimeline.removeFirst()
     }
@@ -243,6 +324,60 @@ public final class BoardModel {
     seconds < 0.001
       ? String(format: "%.0f µs", seconds * 1_000_000)
       : seconds < 1 ? String(format: "%.1f ms", seconds * 1000) : String(format: "%.2f s", seconds)
+  }
+
+  // MARK: Session
+
+  private enum SessionKey {
+    static let grid = "session.grid"
+    static let clues = "session.clues"
+    static let name = "session.name"
+  }
+
+  /// The bundled corpus is parsed once per process; 7,463 puzzles take about a
+  /// tenth of a second, which is not worth paying on every draw.
+  private static var cachedCorpus: Corpus?
+
+  private static func corpus() -> Corpus? {
+    if let cachedCorpus { return cachedCorpus }
+    let corpus = CorpusLibrary.bundled()
+    cachedCorpus = corpus
+    return corpus
+  }
+
+  /// Writes the puzzle, the clue mask and the puzzle's name so a relaunch opens
+  /// where the last one stopped instead of drawing a new puzzle over the work.
+  private func persist() {
+    let defaults = UserDefaults.standard
+    defaults.set(grid.digits, forKey: SessionKey.grid)
+    defaults.set(clues.map { $0 ? "1" : "0" }.joined(), forKey: SessionKey.clues)
+    if let sampleName {
+      defaults.set(sampleName, forKey: SessionKey.name)
+    } else {
+      defaults.removeObject(forKey: SessionKey.name)
+    }
+  }
+
+  private func restoreSession() -> Bool {
+    let defaults = UserDefaults.standard
+    guard
+      let digits = defaults.string(forKey: SessionKey.grid),
+      let saved = Grid(digits: digits)
+    else { return false }
+    load(saved)
+    if let mask = defaults.string(forKey: SessionKey.clues), mask.count == Grid.cellCount {
+      clues = mask.map { $0 == "1" }
+    }
+    sampleName = defaults.string(forKey: SessionKey.name)
+    persist()
+    return true
+  }
+
+  private static func clearSession() {
+    let defaults = UserDefaults.standard
+    for key in [SessionKey.grid, SessionKey.clues, SessionKey.name] {
+      defaults.removeObject(forKey: key)
+    }
   }
 
   private static func loadSamples() -> [Sample] {

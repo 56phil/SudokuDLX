@@ -111,6 +111,7 @@ void Solver::record() {
 }
 
 void Solver::search() {
+  ++searchNodes_;
   if (nodesUntilClockCheck_ == 0) {
     nodesUntilClockCheck_ = kClockCheckInterval;
     if (Clock::now() > deadline_) {
@@ -166,6 +167,7 @@ std::vector<std::vector<int>> Solver::solve(std::size_t maxSolutions,
   maxSolutions_ = maxSolutions;
   deadline_ = deadline;
   nodesUntilClockCheck_ = 0;
+  searchNodes_ = 0;
 
   search();
 

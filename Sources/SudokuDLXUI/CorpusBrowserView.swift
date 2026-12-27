@@ -37,13 +37,23 @@ public struct GridThumbnail: View {
 /// the caller, which loads it into the grid.
 public struct CorpusBrowserView: View {
   public let corpus: Corpus
+  public let history: CorpusHistory?
   public let onSelect: (SudokuDLXKit.Grid) -> Void
 
   @State private var query = ""
+  /// Node counts worked out on demand for the rows that come into view; the
+  /// engine solves a puzzle in well under a millisecond, so a row costs less
+  /// than the thumbnail beside it.
+  @State private var iterations: [Int: Int] = [:]
   @Environment(\.dismiss) private var dismiss
 
-  public init(corpus: Corpus, onSelect: @escaping (SudokuDLXKit.Grid) -> Void) {
+  public init(
+    corpus: Corpus,
+    history: CorpusHistory? = nil,
+    onSelect: @escaping (SudokuDLXKit.Grid) -> Void
+  ) {
     self.corpus = corpus
+    self.history = history
     self.onSelect = onSelect
   }
 
@@ -66,9 +76,12 @@ public struct CorpusBrowserView: View {
                     .foregroundStyle(.secondary)
                 }
                 Spacer()
+                trailing(for: index)
               }
             }
             .accessibilityIdentifier("corpus-row-\(index)")
+            .accessibilityLabel(accessibilityLabel(for: index))
+            .task { await loadDifficulty(index) }
           }
         } header: {
           Text(headerText)
@@ -99,5 +112,81 @@ public struct CorpusBrowserView: View {
     query.isEmpty
       ? "\(corpus.count) puzzles"
       : "\(matches.count) of \(corpus.count) matching"
+  }
+
+  // MARK: Difficulty and history
+
+  private func difficulty(for index: Int) -> Difficulty? {
+    if let known = iterations[index] { return Difficulty(iterations: known) }
+    if let cached = history?.record(for: corpus.puzzles[index].digits)?.iterations {
+      return Difficulty(iterations: cached)
+    }
+    return nil
+  }
+
+  @ViewBuilder
+  private func trailing(for index: Int) -> some View {
+    let record = history?.record(for: corpus.puzzles[index].digits)
+    VStack(alignment: .trailing, spacing: 2) {
+      Text(difficulty(for: index)?.title ?? "…")
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(color(for: difficulty(for: index)))
+      if let solved = record?.lastSolved {
+        Text("solved \(Self.day.string(from: solved))" +
+          (record?.solveSeconds.map { " · \(seconds($0))" } ?? ""))
+          .font(.caption2)
+          .foregroundStyle(.secondary)
+      }
+      if let loaded = record?.lastLoaded {
+        Text("opened \(Self.day.string(from: loaded))")
+          .font(.caption2)
+          .foregroundStyle(.tertiary)
+      }
+    }
+  }
+
+  private func color(for difficulty: Difficulty?) -> Color {
+    switch difficulty {
+    case .easy: .green
+    case .difficult: .orange
+    case .veryDifficult: .red
+    case nil: .secondary
+    }
+  }
+
+  private func accessibilityLabel(for index: Int) -> String {
+    let record = history?.record(for: corpus.puzzles[index].digits)
+    var parts = ["Puzzle \(index + 1)", difficulty(for: index)?.title ?? "difficulty unknown"]
+    if let solved = record?.lastSolved {
+      parts.append("last solved \(solved.formatted(date: .abbreviated, time: .shortened))")
+    }
+    if let seconds = record?.solveSeconds {
+      parts.append("best time \(self.seconds(seconds))")
+    }
+    return parts.joined(separator: ", ")
+  }
+
+  private static let day: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.setLocalizedDateFormatFromTemplate("dMMM")
+    return formatter
+  }()
+
+  private func seconds(_ value: TimeInterval) -> String {
+    value < 1
+      ? String(format: "%.0f ms", value * 1000)
+      : String(format: "%.1f s", value)
+  }
+
+  /// Solves the puzzle once, off the main actor, to learn its node count; the
+  /// answer is cached in the history so the browser pays for it only once.
+  private func loadDifficulty(_ index: Int) async {
+    guard difficulty(for: index) == nil else { return }
+    let puzzle = corpus.puzzles[index]
+    let iterations = await Task.detached(priority: .utility) {
+      Solver.solve(puzzle, maxSolutions: 1).iterations
+    }.value
+    self.iterations[index] = iterations
+    history?.cacheIterations(iterations, for: puzzle.digits)
   }
 }
