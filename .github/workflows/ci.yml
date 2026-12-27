@@ -1,9 +1,15 @@
 name: ci
 
 on:
-  push:
-    branches: [main]
+  # Pull requests only: a squash merge puts exactly the tested commit on main,
+  # so a second run for the push event was pure duplication in a queue that is
+  # already the bottleneck. Docs-only changes do not need a macOS runner.
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - ".gitignore"
+      - "LICENSE"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -20,6 +26,7 @@ jobs:
   macos:
     name: macos
     runs-on: macos-15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
@@ -32,6 +39,18 @@ jobs:
           fi
           xcodebuild -version
           swift --version
+
+      # Only the package manager's own download/checkout caches: the build
+      # products are cheap to regenerate and would make the archive large.
+      - name: Cache SwiftPM
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build/repositories
+            .build/artifacts
+            .build/checkouts
+          key: swiftpm-${{ runner.os }}-${{ hashFiles('Package.swift') }}
+          restore-keys: swiftpm-${{ runner.os }}-
 
       # The package: engine, model and shared UI, plus the macOS app it builds.
       - name: Build package
