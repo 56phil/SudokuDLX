@@ -38,6 +38,18 @@ public final class BoardModel {
   /// cancels it; until then the Solve control is disabled.
   public private(set) var isSolving = false
   private var solveCancellation: SolveCancellation?
+  /// Candidate digits for empty cells: bit `value` is set when that value is a
+  /// pencil mark. Values are 1...9, so nine bits are enough.
+  public private(set) var candidates: [UInt16] = Array(repeating: 0, count: Grid.cellCount)
+  /// When true, entering a digit toggles a pencil mark instead of the cell.
+  public var notesMode = false
+  /// Cells whose entry disagrees with the puzzle's unique solution, as of the
+  /// last check. Any edit clears them.
+  public private(set) var wrongCells: Set<Int> = []
+  /// True while a check or hint is consulting the engine.
+  public private(set) var isChecking = false
+  private var analysisCancellation: SolveCancellation?
+  private var checkSummary: String?
   /// Upper bound passed to the engine; 2 means "stop once a second answer
   /// proves this is not unique".
   public var solutionLimit = 2
@@ -107,10 +119,12 @@ public final class BoardModel {
 
   /// Whole-grid snapshots, oldest first. A copy of 81 bytes per keystroke is
   /// cheaper to get right than per-cell deltas and covers Clear as well; the
-  /// clue mask travels with the grid so undo restores both.
+  /// clue mask and the pencil marks travel with the grid so undo restores all
+  /// three.
   private struct Snapshot {
     let grid: Grid
     let clues: [Bool]
+    let candidates: [UInt16]
   }
 
   private var undoTimeline: [Snapshot] = []
@@ -130,6 +144,8 @@ public final class BoardModel {
 
   public var statusText: String {
     if isSolving { return "Solving…" }
+    if isChecking { return "Checking…" }
+    if let checkSummary { return checkSummary }
     switch status {
     case .ready:
       let clueCount = clues.count { $0 }
@@ -152,12 +168,36 @@ public final class BoardModel {
     elapsed > 0 ? formatted(elapsed) : nil
   }
 
+  /// Whether the hand-solve clock is running: the grid is not complete.
+  public var isTiming: Bool { !grid.isSolved }
+
+  /// How long the current puzzle has been on screen. The view calls this from a
+  /// `TimelineView`, which supplies the ticking date.
+  public func handSolveTime(at date: Date = .now) -> TimeInterval {
+    max(0, date.timeIntervalSince(startedAt))
+  }
+
+  public func handSolveText(at date: Date = .now) -> String {
+    Self.clock(handSolveTime(at: date))
+  }
+
+  private static func clock(_ seconds: TimeInterval) -> String {
+    let total = Int(seconds)
+    return String(format: "%d:%02d", total / 60, total % 60)
+  }
+
   // MARK: Editing
 
   public func enter(_ value: UInt8) {
-    guard let index = selected, !showsSolution, grid[index] != value else { return }
+    guard (1...9).contains(value), let index = selected, !showsSolution else { return }
+    if notesMode {
+      toggleNote(value)
+      return
+    }
+    guard grid[index] != value else { return }
     pushUndo()
     grid[index] = value
+    candidates[index] = 0
     clues[index] = false
     sampleName = nil
     invalidateSolutions()
@@ -165,8 +205,36 @@ public final class BoardModel {
     persist()
   }
 
+  /// Toggles one pencil mark in the selected empty cell. The mark is not a
+  /// value, so the grid stays unsolved and the clock keeps running.
+  public func toggleNote(_ value: UInt8) {
+    guard (1...9).contains(value), let index = selected, !showsSolution,
+      grid[index] == 0
+    else { return }
+    pushUndo()
+    candidates[index] ^= (1 << value)
+    sampleName = nil
+    invalidateSolutions()
+    persist()
+  }
+
+  public func hasCandidate(_ value: UInt8, at index: Int) -> Bool {
+    guard (1...9).contains(value), candidates.indices.contains(index) else { return false }
+    return candidates[index] & (1 << value) != 0
+  }
+
   public func clearSelected() {
-    guard let index = selected, !showsSolution, grid[index] != 0 else { return }
+    guard let index = selected, !showsSolution else { return }
+    if grid[index] == 0 {
+      // On an empty cell the same key clears its pencil marks.
+      guard candidates[index] != 0 else { return }
+      pushUndo()
+      candidates[index] = 0
+      sampleName = nil
+      invalidateSolutions()
+      persist()
+      return
+    }
     pushUndo()
     grid[index] = 0
     clues[index] = false
@@ -189,12 +257,13 @@ public final class BoardModel {
   /// Puts the grid back the way it was before the last edit, including a Clear.
   public func undo() {
     guard let previous = undoTimeline.popLast() else { return }
-    redoTimeline.append(Snapshot(grid: grid, clues: clues))
+    redoTimeline.append(Snapshot(grid: grid, clues: clues, candidates: candidates))
     if redoTimeline.count > Self.undoLimit {
       redoTimeline.removeFirst()
     }
     grid = previous.grid
     clues = previous.clues
+    candidates = previous.candidates
     sampleName = nil
     invalidateSolutions()
     persist()
@@ -203,12 +272,13 @@ public final class BoardModel {
   /// Replays an undone edit, until the next edit makes that history moot.
   public func redo() {
     guard let next = redoTimeline.popLast() else { return }
-    undoTimeline.append(Snapshot(grid: grid, clues: clues))
+    undoTimeline.append(Snapshot(grid: grid, clues: clues, candidates: candidates))
     if undoTimeline.count > Self.undoLimit {
       undoTimeline.removeFirst()
     }
     grid = next.grid
     clues = next.clues
+    candidates = next.candidates
     sampleName = nil
     invalidateSolutions()
     persist()
@@ -234,6 +304,7 @@ public final class BoardModel {
     redoTimeline.removeAll()
     grid.clear()
     clues = Array(repeating: false, count: Grid.cellCount)
+    candidates = Array(repeating: 0, count: Grid.cellCount)
     startedAt = .now
     selected = 0
     sampleName = nil
@@ -248,14 +319,29 @@ public final class BoardModel {
   }
 
   /// Draws a puzzle from the injected corpus, or the bundled one. This is what
-  /// the app opens with once there is no saved session.
+  /// the app opens with once there is no saved session. The puzzle on screen is
+  /// excluded, and puzzles that have never been opened are preferred.
   public func loadRandomPuzzle() {
     let available = corpus ?? Self.bundledCorpus()
     guard let available, available.count > 0 else {
       if let first = samples.first { load(first) }
       return
     }
-    let index = Int.random(in: 0..<available.count)
+
+    let current = grid.digits
+    var unplayed: [Int] = []
+    var played: [Int] = []
+    for index in available.puzzles.indices {
+      let digits = available.puzzleDigits(at: index)
+      guard digits != current else { continue }
+      if history.record(for: digits)?.lastLoaded == nil {
+        unplayed.append(index)
+      } else {
+        played.append(index)
+      }
+    }
+    let pool = unplayed.isEmpty ? played : unplayed
+    guard let index = pool.randomElement() else { return }
     load(available.puzzles[index])
     sampleName = "Puzzle \(index + 1)"
     persist()
@@ -264,6 +350,7 @@ public final class BoardModel {
   public func load(_ newGrid: Grid) {
     grid = newGrid
     clues = newGrid.cells.map { $0 != 0 }
+    candidates = Array(repeating: 0, count: Grid.cellCount)
     sampleName = nil
     selected = nil
     undoTimeline.removeAll()
@@ -288,6 +375,7 @@ public final class BoardModel {
   /// runs is ignored; changing the puzzle cancels the first.
   public func solve() {
     guard !isSolving else { return }
+    cancelCheck()
     let puzzle = grid
     let limit = solutionLimit
     let cancellation = SolveCancellation()
@@ -339,6 +427,126 @@ public final class BoardModel {
     isSolving = false
   }
 
+  // MARK: Checking and hints
+
+  /// Compares every entered digit with the puzzle's solution and marks the ones
+  /// that disagree. The clue-only grid is solved off the main actor; a puzzle
+  /// with several solutions is reported rather than picked from.
+  public func checkDigits() {
+    guard !isSolving, !isChecking else { return }
+    let entered = grid.cells.indices.filter { !clues[$0] && grid[$0] != 0 }
+    guard !entered.isEmpty else {
+      wrongCells = []
+      checkSummary = "No digits entered yet."
+      return
+    }
+
+    let clueGrid = gridWithCluesOnly()
+    let cancellation = SolveCancellation()
+    analysisCancellation = cancellation
+    isChecking = true
+    checkSummary = nil
+    Task {
+      let report = await Task.detached(priority: .userInitiated) {
+        Solver.solve(clueGrid, maxSolutions: 2, timeLimit: 2.5, cancellation: cancellation)
+      }.value
+      finishCheck(report, entered: entered, cancellation: cancellation)
+    }
+  }
+
+  private func finishCheck(
+    _ report: SolveReport,
+    entered: [Int],
+    cancellation: SolveCancellation
+  ) {
+    guard analysisCancellation === cancellation else { return }
+    analysisCancellation = nil
+    isChecking = false
+    guard !report.cancelled else { return }
+
+    if report.solutions.count > 1 {
+      wrongCells = []
+      checkSummary = "Several solutions; nothing to check against."
+      return
+    }
+    guard let solution = report.solutions.first else {
+      wrongCells = []
+      checkSummary = "No solution for these clues."
+      return
+    }
+
+    var wrong: Set<Int> = []
+    for index in entered where grid[index] != solution[index] {
+      wrong.insert(index)
+    }
+    wrongCells = wrong
+    if wrong.isEmpty {
+      checkSummary = "All entered digits are correct."
+    } else {
+      checkSummary = wrong.count == 1 ? "1 wrong digit." : "\(wrong.count) wrong digits."
+    }
+  }
+
+  /// Fills the selected empty cell with one solution digit, as an undoable
+  /// edit. It is entered by you, so it keeps the ordinary digit colour.
+  public func hint() {
+    guard !isSolving, !isChecking, !showsSolution,
+      let index = selected, grid[index] == 0
+    else { return }
+
+    let puzzle = grid
+    let clueGrid = gridWithCluesOnly()
+    let cancellation = SolveCancellation()
+    analysisCancellation = cancellation
+    isChecking = true
+    checkSummary = nil
+    Task {
+      let report = await Task.detached(priority: .userInitiated) {
+        Solver.solve(clueGrid, maxSolutions: 1, timeLimit: 2.5, cancellation: cancellation)
+      }.value
+      finishHint(report, for: puzzle, index: index, cancellation: cancellation)
+    }
+  }
+
+  private func finishHint(
+    _ report: SolveReport,
+    for puzzle: Grid,
+    index: Int,
+    cancellation: SolveCancellation
+  ) {
+    guard analysisCancellation === cancellation else { return }
+    analysisCancellation = nil
+    isChecking = false
+    guard !report.cancelled, grid == puzzle, let solution = report.solutions.first,
+      grid[index] == 0
+    else { return }
+    pushUndo()
+    grid[index] = solution[index]
+    candidates[index] = 0
+    clues[index] = false
+    sampleName = nil
+    invalidateSolutions()
+    recordIfSolvedByHand()
+    persist()
+  }
+
+  /// The grid with every entered digit removed, leaving only its clues.
+  private func gridWithCluesOnly() -> Grid {
+    var clueGrid = grid
+    for index in 0..<Grid.cellCount where !clues[index] {
+      clueGrid[index] = 0
+    }
+    return clueGrid
+  }
+
+  private func cancelCheck() {
+    analysisCancellation?.cancel()
+    analysisCancellation = nil
+    isChecking = false
+    wrongCells = []
+    checkSummary = nil
+  }
+
   public func stepSolution(_ delta: Int) {
     guard !solutions.isEmpty else { return }
     let count = solutions.count
@@ -377,7 +585,7 @@ public final class BoardModel {
 
   private func pushUndo() {
     redoTimeline.removeAll()
-    undoTimeline.append(Snapshot(grid: grid, clues: clues))
+    undoTimeline.append(Snapshot(grid: grid, clues: clues, candidates: candidates))
     if undoTimeline.count > Self.undoLimit {
       undoTimeline.removeFirst()
     }
@@ -389,6 +597,7 @@ public final class BoardModel {
 
   private func resetSolutions() {
     cancelSolve()
+    cancelCheck()
     solutions = []
     solutionIndex = 0
     showsSolution = false
@@ -416,6 +625,7 @@ public final class BoardModel {
   private enum SessionKey {
     static let grid = "session.grid"
     static let clues = "session.clues"
+    static let candidates = "session.candidates"
     static let name = "session.name"
   }
 
@@ -430,11 +640,13 @@ public final class BoardModel {
     return corpus
   }
 
-  /// Writes the puzzle, the clue mask and the puzzle's name so a relaunch opens
-  /// where the last one stopped instead of drawing a new puzzle over the work.
+  /// Writes the puzzle, the clue mask, the pencil marks and the puzzle's name
+  /// so a relaunch opens where the last one stopped instead of drawing a new
+  /// puzzle over the work.
   private func persist() {
     defaults.set(grid.digits, forKey: SessionKey.grid)
     defaults.set(clues.map { $0 ? "1" : "0" }.joined(), forKey: SessionKey.clues)
+    defaults.set(Self.encodeCandidates(candidates), forKey: SessionKey.candidates)
     if let sampleName {
       defaults.set(sampleName, forKey: SessionKey.name)
     } else {
@@ -447,12 +659,16 @@ public final class BoardModel {
       let digits = defaults.string(forKey: SessionKey.grid),
       let saved = Grid(digits: digits)
     else { return false }
-    // Read the mask before `load`, which persists the grid with every filled
-    // cell treated as a clue and would otherwise overwrite the saved mask.
+    // Read the mask and the notes before `load`, which persists the grid with
+    // every filled cell treated as a clue and empty notes, overwriting both.
     let mask = defaults.string(forKey: SessionKey.clues)
+    let notes = defaults.string(forKey: SessionKey.candidates)
     load(saved)
     if let mask, mask.count == Grid.cellCount {
       clues = mask.map { $0 == "1" }
+    }
+    if let notes, let restored = Self.decodeCandidates(notes) {
+      candidates = restored
     }
     sampleName = defaults.string(forKey: SessionKey.name)
     persist()
@@ -460,9 +676,37 @@ public final class BoardModel {
   }
 
   private func clearSession() {
-    for key in [SessionKey.grid, SessionKey.clues, SessionKey.name] {
+    for key in [
+      SessionKey.grid, SessionKey.clues, SessionKey.candidates, SessionKey.name,
+    ] {
       defaults.removeObject(forKey: key)
     }
+  }
+
+  /// Nine notes fit in nine bits, so each cell is written as three hex digits.
+  private static func encodeCandidates(_ values: [UInt16]) -> String {
+    var encoded = ""
+    encoded.reserveCapacity(Grid.cellCount * 3)
+    for mask in values {
+      let hex = String(mask, radix: 16)
+      encoded.append(String(repeating: "0", count: max(0, 3 - hex.count)))
+      encoded.append(hex)
+    }
+    return encoded
+  }
+
+  private static func decodeCandidates(_ text: String) -> [UInt16]? {
+    guard text.count == Grid.cellCount * 3 else { return nil }
+    var values: [UInt16] = []
+    values.reserveCapacity(Grid.cellCount)
+    var start = text.startIndex
+    for _ in 0..<Grid.cellCount {
+      let end = text.index(start, offsetBy: 3)
+      guard let value = UInt16(text[start..<end], radix: 16) else { return nil }
+      values.append(value)
+      start = end
+    }
+    return values
   }
 
   private static func loadSamples() -> [Sample] {

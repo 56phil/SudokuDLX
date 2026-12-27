@@ -39,6 +39,12 @@ public struct Corpus: Identifiable, Sendable {
 
   public var count: Int { puzzles.count }
 
+  /// The 81-digit form of the puzzle at `index`, precomputed at init so a scan
+  /// over the corpus does not rebuild the strings.
+  public func puzzleDigits(at index: Int) -> String {
+    digits[index]
+  }
+
   /// Indices whose digits contain `query`, in file order.
   ///
   /// Sudoku is written with `0` or `.` for a blank, so both fold to `0` before

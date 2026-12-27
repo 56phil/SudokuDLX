@@ -79,7 +79,9 @@ public struct BoardView: View {
 
   private func cellValue(_ index: Int) -> String {
     let value = model.board[index]
-    return value == 0 ? "Empty" : String(value)
+    if value != 0 { return String(value) }
+    let notes = (1...9).filter { model.hasCandidate(UInt8($0), at: index) }
+    return notes.isEmpty ? "Empty" : "Empty, notes \(notes.map(String.init).joined(separator: " "))"
   }
 
   private func cellHint(_ index: Int) -> String {
@@ -105,6 +107,7 @@ public struct BoardView: View {
     let board = model.board
     let selected = model.selected
     let conflicts = model.conflicts
+    let wrong = model.wrongCells
     let selectedValue = selected.map { model.grid[$0] } ?? 0
 
     for index in 0..<Grid.cellCount {
@@ -114,6 +117,7 @@ public struct BoardView: View {
         selected: selected,
         value: selectedValue,
         conflicts: conflicts,
+        wrong: wrong,
         cell: model.grid[index]
       ) {
         context.fill(Path(rect), with: .color(fill))
@@ -141,12 +145,29 @@ public struct BoardView: View {
     context.stroke(thick, with: .color(.primary.opacity(0.75)), lineWidth: boxLine)
 
     let digitSize = min(cell * 0.6 * digitScale, cell * 0.86)
-    for index in 0..<Grid.cellCount where board[index] != 0 {
-      let clue = model.isClue(index)
-      let text = Text(String(board[index]))
-        .font(.system(size: digitSize, weight: clue ? .semibold : .regular, design: .rounded))
-        .foregroundStyle(color(for: index, conflicts: conflicts, isClue: clue))
-      context.draw(text, at: center(of: index, cell: cell), anchor: .center)
+    let noteSize = min(cell * 0.2 * digitScale, cell * 0.28)
+    for index in 0..<Grid.cellCount {
+      if board[index] != 0 {
+        let clue = model.isClue(index)
+        let text = Text(String(board[index]))
+          .font(.system(size: digitSize, weight: clue ? .semibold : .regular, design: .rounded))
+          .foregroundStyle(color(for: index, conflicts: conflicts, isClue: clue))
+        context.draw(text, at: center(of: index, cell: cell), anchor: .center)
+        continue
+      }
+      let mask = model.candidates[index]
+      guard mask != 0 else { continue }
+      let origin = rect(for: index, cell: cell).origin
+      for value in 1...9 where mask & (1 << value) != 0 {
+        let slot = value - 1
+        let point = CGPoint(
+          x: origin.x + (CGFloat(slot % 3) + 0.5) * cell / 3,
+          y: origin.y + (CGFloat(slot / 3) + 0.5) * cell / 3)
+        let text = Text(String(value))
+          .font(.system(size: noteSize, weight: .regular, design: .rounded))
+          .foregroundStyle(.secondary)
+        context.draw(text, at: point, anchor: .center)
+      }
     }
 
     if let selected {
@@ -163,10 +184,14 @@ public struct BoardView: View {
     selected: Int?,
     value: UInt8,
     conflicts: Set<Int>,
+    wrong: Set<Int>,
     cell: UInt8
   ) -> Color? {
     if conflicts.contains(index) {
       return .red.opacity(0.16)
+    }
+    if wrong.contains(index) {
+      return .orange.opacity(0.18)
     }
     if index == selected {
       return .accentColor.opacity(0.22)
@@ -207,11 +232,33 @@ public struct BoardView: View {
     isFocused = true
   }
 
+  /// Maps a key press to 1...9, including the symbols a US layout produces for
+  /// Shift+digit, so that combination can toggle a pencil mark.
+  private static func digit(for press: KeyPress) -> UInt8? {
+    if let value = press.characters.first?.wholeNumberValue, (1...9).contains(value) {
+      return UInt8(value)
+    }
+    switch press.characters.first {
+    case "!": return 1
+    case "@": return 2
+    case "#": return 3
+    case "$": return 4
+    case "%": return 5
+    case "^": return 6
+    case "&": return 7
+    case "*": return 8
+    case "(": return 9
+    default: return nil
+    }
+  }
+
   private func handle(_ press: KeyPress) -> KeyPress.Result {
-    if let character = press.characters.first,
-      let digit = character.wholeNumberValue, (1...9).contains(digit)
-    {
-      model.enter(UInt8(digit))
+    if let digit = Self.digit(for: press) {
+      if press.modifiers.contains(.shift) {
+        model.toggleNote(digit)
+      } else {
+        model.enter(digit)
+      }
       return .handled
     }
     switch press.key {

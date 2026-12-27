@@ -23,6 +23,13 @@ SwiftUI.
   after* (1, 2, 10 or 1,000), so proving a puzzle is *not* unique costs one
   extra answer rather than the whole enumeration.
 - Solutions are timed per solve and navigable with the chevrons.
+- A hand-solve clock ticks beside the status while the grid is unfinished, and
+  stops when the grid is complete.
+- **Check** compares your entered digits with the puzzle's answer and tints the
+  wrong ones orange; **Hint** fills the selected empty cell with one answer
+  digit as an undoable entry.
+- **Pencil marks**: the Notes toggle (or `⇧` plus a digit on a Mac) turns 1–9
+  into candidate marks in the selected empty cell; Clear wipes a cell's marks.
 - Digits are coloured by origin: **grey** for the puzzle's own clues, **black**
   (white in dark mode) for what you type, **blue** for what the solver filled
   in, and **red** the moment a digit repeats in its row, column or box. The
@@ -96,6 +103,10 @@ xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
 Signing for a device needs a development team selected in the target's
 *Signing & Capabilities* tab; simulator builds run unsigned.
 
+`scripts/archive-ios.sh` turns the same project into a Release archive and an
+App Store `.ipa`; it needs `TEAM_ID` and that team's signing assets, and can
+upload with App Store Connect API key variables. See the script header.
+
 ## How it is put together
 
 | Target | Language | Role |
@@ -122,12 +133,12 @@ stop a search that is already running.
 ## Tests
 
 ```sh
-swift test                 # engine, model, corpus, history and sorting, 37 tests
+swift test                 # engine, model, corpus, history and sorting, 43 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 15 UI tests
+  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 19 UI tests
 ```
 
-The thirty-seven unit tests cover the wrapper and the engine through it:
+The forty-three unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
 cancellation, contradictory clues, malformed input, a completed grid being its
 own solution, the first-answer node count, conflict marking, the 81-digit round
@@ -135,7 +146,9 @@ trip, the matrix staying clean between solves — plus corpus parsing, search, t
 bundled count and reading a file from disk. The model tests run against an
 injected defaults suite and cover undo across a Clear, Clear ending the redo
 branch, a new edit ending it too, session restore keeping typed digits out of
-the clue mask, and the solution-count text at different limits.
+the clue mask, pencil marks through undo and relaunch, check and hint, the
+solution-count text at different limits, and draws that skip the current puzzle
+and prefer never-opened ones.
 
 The iOS UI tests drive the real app in the simulator: the sample menu loads a
 puzzle from the resource bundle, a new puzzle is drawn from the corpus and
@@ -143,15 +156,18 @@ named after its index, a tap plus a pad digit writes the right cell and *Solve*
 leaves no blanks, *Clear* empties the grid, the corpus browser opens, loads its
 first puzzle and search narrows the list, undo steps back through two entries
 and restores a cleared grid, the appearance can be forced to dark, every cell is
-its own accessibility element and activating one selects it, and a typed digit
-comes back after a relaunch, a solved puzzle shows its difficulty and solve
-date in the corpus row, and sorting by solve time pulls that puzzle to the top.
+its own accessibility element and activating one selects it, the hand-solve
+clock runs, a pencil mark shows on its cell, *Check* reports a wrong digit,
+*Hint* fills the selected cell, and a typed digit comes back after a relaunch, a
+solved puzzle shows its difficulty and solve date in the corpus row, and sorting
+by solve time pulls that puzzle to the top.
 
 ## Keyboard
 
 | Key | Action |
 | --- | --- |
 | `1`–`9` | Enter a digit in the selected cell |
+| `⇧1`–`⇧9` | Toggle a pencil mark in the selected empty cell |
 | `Delete`, `Space` | Clear the selected cell |
 | Arrow keys | Move the selection |
 | `Escape` | Deselect |
@@ -177,6 +193,7 @@ leaves the Mac:
 | `scripts/install-hooks.sh` | points `core.hooksPath` at `scripts/hooks`, so every push runs `check.sh` |
 | `scripts/ios-udid.sh` | prints an available iPhone simulator's UDID on the newest runtime |
 | `scripts/release.sh <version> <notes>` | checks, tags, builds the macOS bundle and publishes the release |
+| `scripts/archive-ios.sh [--upload]` | archives the iOS app, exports an App Store `.ipa` and, with an API key, uploads it |
 
 `SKIP_CHECKS=1 git push` once, or `CHECK_UI=1 git push` to include the simulator
 suite. Hooks are per-clone: run `scripts/install-hooks.sh` after a fresh clone.

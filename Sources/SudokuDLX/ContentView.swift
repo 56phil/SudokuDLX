@@ -50,7 +50,7 @@ struct ContentView: View {
         .font(.callout)
         .foregroundStyle(.primary)
       Spacer()
-      if model.isSolving {
+      if model.isSolving || model.isChecking {
         ProgressView()
           .controlSize(.small)
       }
@@ -58,6 +58,12 @@ struct ContentView: View {
         Text(elapsed)
           .font(.callout.monospacedDigit())
           .foregroundStyle(.secondary)
+      } else if model.isTiming {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+          Text(model.handSolveText(at: context.date))
+            .font(.callout.monospacedDigit())
+            .foregroundStyle(.secondary)
+        }
       }
     }
   }
@@ -99,6 +105,27 @@ struct ContentView: View {
       .buttonStyle(.borderedProminent)
       .keyboardShortcut(.return, modifiers: .command)
       .disabled(model.isSolving)
+
+      HStack(spacing: 8) {
+        Button {
+          model.checkDigits()
+        } label: {
+          Label("Check", systemImage: "checkmark.circle")
+            .frame(maxWidth: .infinity)
+        }
+        Button {
+          model.hint()
+        } label: {
+          Label("Hint", systemImage: "lightbulb")
+            .frame(maxWidth: .infinity)
+        }
+      }
+      .buttonStyle(.bordered)
+      .disabled(model.isSolving || model.isChecking)
+
+      Toggle(isOn: $model.notesMode) {
+        Label("Pencil marks (⇧digit)", systemImage: "pencil")
+      }
 
       if !model.solutions.isEmpty {
         solutionNavigation

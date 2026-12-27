@@ -26,6 +26,7 @@ struct RootView: View {
             enter: { model.enter($0) },
             erase: { model.clearSelected() },
             disabled: model.showsSolution)
+          analysisRow
           solveButton
         }
         .padding(16)
@@ -113,7 +114,7 @@ struct RootView: View {
       Text(model.statusText)
         .font(.subheadline)
       Spacer()
-      if model.isSolving {
+      if model.isSolving || model.isChecking {
         ProgressView()
           .controlSize(.small)
       }
@@ -121,6 +122,12 @@ struct RootView: View {
         Text(elapsed)
           .font(.subheadline.monospacedDigit())
           .foregroundStyle(.secondary)
+      } else if model.isTiming {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+          Text(model.handSolveText(at: context.date))
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(.secondary)
+        }
       }
     }
   }
@@ -132,6 +139,30 @@ struct RootView: View {
     case .noSolution, .contradictoryClues: return .red
     case .timedOut: return .yellow
     }
+  }
+
+  private var analysisRow: some View {
+    HStack(spacing: 8) {
+      Toggle(isOn: $model.notesMode) {
+        Label("Notes", systemImage: "pencil")
+      }
+      .toggleStyle(.button)
+
+      Spacer()
+
+      Button {
+        model.checkDigits()
+      } label: {
+        Label("Check", systemImage: "checkmark.circle")
+      }
+      Button {
+        model.hint()
+      } label: {
+        Label("Hint", systemImage: "lightbulb")
+      }
+    }
+    .buttonStyle(.bordered)
+    .disabled(model.isSolving || model.isChecking)
   }
 
   private var solveButton: some View {

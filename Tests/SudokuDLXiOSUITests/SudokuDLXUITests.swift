@@ -191,6 +191,60 @@ final class SudokuDLXUITests: XCTestCase {
       "activating a cell should select it")
   }
 
+  func testHandSolveClockIsVisible() {
+    let app = launchApp()
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
+
+    let clock = app.staticTexts.matching(
+      NSPredicate(format: "label MATCHES %@", "[0-9]+:[0-9][0-9]")
+    ).firstMatch
+    XCTAssertTrue(clock.waitForExistence(timeout: 5), "a hand-solve clock should be running")
+  }
+
+  func testNotesMarkTheSelectedCell() {
+    let app = launchApp()
+    let grid = app.descendants(matching: .any)["Sudoku grid"]
+    XCTAssertTrue(grid.waitForExistence(timeout: 10))
+
+    grid.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.06)).tap()
+    app.switches["Notes"].tap()
+    app.buttons["3"].tap()
+
+    let cell = app.descendants(matching: .any)["Row 1, column 1"]
+    let marks = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", "Empty, notes 3"), object: cell)
+    XCTAssertEqual(
+      XCTWaiter().wait(for: [marks], timeout: 5), .completed,
+      "the cell should report its pencil mark")
+  }
+
+  func testCheckReportsAWrongDigit() {
+    let app = launchApp()
+    let grid = app.descendants(matching: .any)["Sudoku grid"]
+    XCTAssertTrue(grid.waitForExistence(timeout: 10))
+
+    grid.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.06)).tap()
+    app.buttons["5"].tap()
+    app.buttons["Check"].tap()
+    XCTAssertTrue(app.staticTexts["1 wrong digit."].waitForExistence(timeout: 10))
+  }
+
+  func testHintFillsTheSelectedCell() {
+    let app = launchApp()
+    let grid = app.descendants(matching: .any)["Sudoku grid"]
+    XCTAssertTrue(grid.waitForExistence(timeout: 10))
+
+    grid.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.06)).tap()
+    app.buttons["Hint"].tap()
+
+    let cell = app.descendants(matching: .any)["Row 1, column 1"]
+    let filled = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", "8"), object: cell)
+    XCTAssertEqual(
+      XCTWaiter().wait(for: [filled], timeout: 10), .completed,
+      "the hint should write the answer digit into the selected cell")
+  }
+
   func testAppearanceCanBeForcedToDark() {
     let app = launchApp()
     XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
