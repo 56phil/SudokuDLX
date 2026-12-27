@@ -125,6 +125,16 @@ Signing for a device needs a development team selected in the target's
 App Store `.ipa`; it needs `TEAM_ID` and that team's signing assets, and can
 upload with App Store Connect API key variables. See the script header.
 
+## Release status
+
+- **macOS** ships as an ad-hoc signed `.app` in a zip, built by
+  `scripts/release.sh`. It is not notarized, so a first launch on another Mac
+  needs right-click → *Open*; see [UNSIGNED_INSTALL.md](UNSIGNED_INSTALL.md).
+- **iOS distribution is paused.** The Apple developer account that App Store
+  and TestFlight builds depend on is being re-established, so
+  `scripts/archive-ios.sh` (and any `--upload`) is not run for now. Simulator
+  builds, the UI suite and CI are unaffected.
+
 ## How it is put together
 
 | Target | Language | Role |
