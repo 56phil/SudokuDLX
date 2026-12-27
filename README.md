@@ -32,6 +32,9 @@ SwiftUI.
 - Follows the system appearance, or takes **System / Light / Dark** from
   **View ▸ Appearance** on a Mac and from the toolbar menu on iOS; the choice is
   remembered.
+- Opens on a **random puzzle from the corpus**, not a fixed one. The grid, your
+  entries and the puzzle's name are saved as you go and restored on the next
+  launch; **New puzzle** (`⌘N` on a Mac, the toolbar menu on iOS) draws another.
 - Copy a grid out as 81 digits, or paste one in.
 - Ten bundled samples, including Platinum Blonde and AI Escargot.
 - A **puzzle corpus**: the 7,463-puzzle `r5M.txt` set ships with the app and
@@ -102,7 +105,7 @@ both a solution cap and a 2.5 s time limit.
 ```sh
 swift test                 # engine, model and corpus, 15 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 8 UI tests
+  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 11 UI tests
 ```
 
 The fifteen unit tests cover the wrapper and the engine through it:
@@ -111,11 +114,13 @@ contradictory clues, malformed input, a completed grid being its own solution,
 conflict marking, the 81-digit round trip — plus corpus parsing, search, the
 bundled count and reading a file from disk.
 
-The iOS UI tests drive the real app in the simulator: the sample set loads from
-the resource bundle, a tap plus a pad digit writes the right cell and *Solve*
+The iOS UI tests drive the real app in the simulator: the sample menu loads a
+puzzle from the resource bundle, a new puzzle is drawn from the corpus and
+named after its index, a tap plus a pad digit writes the right cell and *Solve*
 leaves no blanks, *Clear* empties the grid, the corpus browser opens, loads its
 first puzzle and search narrows the list, undo steps back through two entries
-and restores a cleared grid, and the appearance can be forced to dark.
+and restores a cleared grid, the appearance can be forced to dark, and a typed
+digit comes back after a relaunch.
 
 ## Keyboard
 
@@ -128,7 +133,7 @@ and restores a cleared grid, and the appearance can be forced to dark.
 | `⌘↩` | Solve |
 | `⌘Z` | Undo the last edit |
 | `⌘⇧C`, `⌘⇧V` | Copy the grid, paste a puzzle |
-| `⌘N` | Clear the grid |
+| `⌘N` | Draw a new puzzle from the corpus |
 
 On iPhone and iPad the number pad replaces the keyboard; the toolbar carries the
 sample menu, paste and clear. With a hardware keyboard attached, the Mac keys

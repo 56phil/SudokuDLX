@@ -9,21 +9,44 @@ final class SudokuDLXUITests: XCTestCase {
     continueAfterFailure = false
   }
 
-  /// Launches with the appearance pinned to System, so a test cannot inherit
-  /// the dark mode another test left in the shared defaults.
-  private func launchApp() -> XCUIApplication {
+  /// Launches with a fixed puzzle and a cleared session so a test starts from a
+  /// known grid, and with the appearance pinned to System so it cannot inherit
+  /// the dark mode another test stored.
+  private func launchApp(
+    puzzle: String? =
+      "000000012000000003002300400001800005060070800000009000008500000900040500470006000",
+    resetSession: Bool = true
+  ) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments += ["-appearance", "system"]
+    if resetSession { app.launchArguments.append("-reset-session") }
+    if let puzzle { app.launchArguments += ["-puzzle", puzzle] }
     app.launch()
     return app
   }
 
-  func testSampleLoadsFromTheBundle() {
+  func testSampleMenuLoadsAPuzzleFromTheBundle() {
     let app = launchApp()
+    app.buttons["Menu"].tap()
+    app.buttons["Platinum Blonde"].tap()
 
-    XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 5))
     XCTAssertEqual(gridValue(in: app), platinumBlonde)
     XCTAssertTrue(app.staticTexts["21 clues"].exists)
+  }
+
+  func testNewPuzzleDrawsFromTheCorpus() {
+    let app = launchApp()
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
+
+    app.buttons["Menu"].tap()
+    app.buttons["New puzzle"].tap()
+
+    let title = app.navigationBars.matching(
+      NSPredicate(format: "identifier BEGINSWITH 'Puzzle '")
+    ).firstMatch
+    XCTAssertTrue(
+      title.waitForExistence(timeout: 5), "a new puzzle should be named after its corpus index")
   }
 
   func testNumberPadEntryAndSolve() {
@@ -45,8 +68,8 @@ final class SudokuDLXUITests: XCTestCase {
 
   func testClearEmptiesTheGrid() {
     let app = launchApp()
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
 
-    XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
     app.buttons["Clear"].tap()
 
     XCTAssertTrue(app.staticTexts["Empty grid"].waitForExistence(timeout: 5))
@@ -55,7 +78,7 @@ final class SudokuDLXUITests: XCTestCase {
 
   func testBundledCorpusLoadsAPuzzle() {
     let app = launchApp()
-    XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
 
     app.buttons["Menu"].tap()
     app.buttons["Browse bundled corpus"].tap()
@@ -76,7 +99,7 @@ final class SudokuDLXUITests: XCTestCase {
 
   func testCorpusSearchNarrowsTheList() {
     let app = launchApp()
-    XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
 
     app.buttons["Menu"].tap()
     app.buttons["Browse bundled corpus"].tap()
@@ -113,7 +136,7 @@ final class SudokuDLXUITests: XCTestCase {
 
   func testUndoBringsBackAClearedGrid() {
     let app = launchApp()
-    XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
 
     app.buttons["Clear"].tap()
     XCTAssertEqual(gridValue(in: app), String(repeating: "0", count: 81))
@@ -124,7 +147,7 @@ final class SudokuDLXUITests: XCTestCase {
 
   func testAppearanceCanBeForcedToDark() {
     let app = launchApp()
-    XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
 
     app.buttons["Menu"].tap()
     app.buttons["Dark"].tap()
@@ -162,6 +185,26 @@ final class SudokuDLXUITests: XCTestCase {
     solved.name = "digit-colours-solved"
     solved.lifetime = .keepAlways
     add(solved)
+  }
+
+  /// The work has to survive a relaunch, otherwise a random puzzle at startup
+  /// throws it away every time the app is opened.
+  func testSessionSurvivesRelaunch() {
+    var app = launchApp()
+    let grid = app.descendants(matching: .any)["Sudoku grid"]
+    XCTAssertTrue(grid.waitForExistence(timeout: 10))
+
+    grid.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.06)).tap()
+    app.buttons["8"].tap()
+    app.terminate()
+
+    app = XCUIApplication()
+    app.launchArguments = ["-appearance", "system"]
+    app.launch()
+
+    XCTAssertEqual(
+      Array(gridValue(in: app)).first, "8",
+      "the digit should come back with the session, not be replaced by a new puzzle")
   }
 
   private func gridValue(in app: XCUIApplication) -> String {

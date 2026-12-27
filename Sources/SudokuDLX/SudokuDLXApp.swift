@@ -15,8 +15,9 @@ struct SudokuDLXApp: App {
     .windowResizability(.contentMinSize)
     .commands {
       CommandGroup(replacing: .newItem) {
-        Button("Clear Grid") { model.clearAll() }
+        Button("New Puzzle") { model.loadRandomPuzzle() }
           .keyboardShortcut("n")
+        Button("Clear Grid") { model.clearAll() }
       }
       CommandGroup(replacing: .undoRedo) {
         Button("Undo") { model.undo() }

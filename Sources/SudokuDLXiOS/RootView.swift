@@ -41,6 +41,9 @@ struct RootView: View {
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
         Menu {
+          Section("Puzzle") {
+            Button("New puzzle") { model.loadRandomPuzzle() }
+          }
           Section("Samples") {
             ForEach(model.samples) { sample in
               Button(sample.name) { model.load(sample) }
