@@ -33,6 +33,25 @@ public struct GridThumbnail: View {
   }
 }
 
+/// Which puzzles the list shows, read from the stored history.
+private enum CorpusFilter: String, CaseIterable, Identifiable {
+  case all
+  case unsolved
+  case started
+  case solved
+
+  var id: String { rawValue }
+
+  var title: String {
+    switch self {
+    case .all: "All puzzles"
+    case .unsolved: "Unsolved"
+    case .started: "In progress"
+    case .solved: "Solved"
+    }
+  }
+}
+
 /// A searchable list of the puzzles in a corpus. Picking one hands it back to
 /// the caller, which loads it into the grid.
 public struct CorpusBrowserView: View {
@@ -42,11 +61,15 @@ public struct CorpusBrowserView: View {
 
   @State private var query = ""
   @State private var sort: CorpusSort = .corpus
+  @State private var filter: CorpusFilter = .all
   @State private var reverseOrder = false
   /// Node counts worked out on demand for the rows that come into view; the
   /// engine solves a puzzle in well under a millisecond, so a row costs less
   /// than the thumbnail beside it.
   @State private var iterations: [Int: Int] = [:]
+  /// Progress of the whole-corpus rating that difficulty order needs, so a
+  /// multi-thousand-puzzle scan is not a silent freeze.
+  @State private var ratingProgress: (done: Int, total: Int)?
   @Environment(\.dismiss) private var dismiss
 
   public init(
@@ -67,40 +90,50 @@ public struct CorpusBrowserView: View {
           Divider()
         #endif
         List {
-        Section {
-          ForEach(rows, id: \.self) { index in
-            Button {
-              onSelect(corpus.puzzles[index])
-              dismiss()
-            } label: {
-              HStack(spacing: 12) {
-                GridThumbnail(grid: corpus.puzzles[index])
-                  .frame(width: 44, height: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                  Text("Puzzle \(index + 1)")
-                  Text("\(corpus.puzzles[index].clueCount) clues")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+          Section {
+            ForEach(rows, id: \.self) { index in
+              Button {
+                onSelect(corpus.puzzles[index])
+                dismiss()
+              } label: {
+                HStack(spacing: 12) {
+                  GridThumbnail(grid: corpus.puzzles[index])
+                    .frame(width: 44, height: 44)
+                  VStack(alignment: .leading, spacing: 2) {
+                    Text("Puzzle \(index + 1)")
+                    Text("\(corpus.puzzles[index].clueCount) clues")
+                      .font(.caption)
+                      .foregroundStyle(.secondary)
+                  }
+                  Spacer()
+                  trailing(for: index)
                 }
-                Spacer()
-                trailing(for: index)
+                // Without this the plain button only reacts inside its labels, so
+                // most of the row is dead to a click — and to a UI test's tap.
+                .contentShape(Rectangle())
               }
-              // Without this the plain button only reacts inside its labels, so
-              // most of the row is dead to a click — and to a UI test's tap.
-              .contentShape(Rectangle())
+              .buttonStyle(.plain)
+              .accessibilityIdentifier("corpus-row-\(index)")
+              .accessibilityLabel(accessibilityLabel(for: index))
+              .task { await loadDifficulty(index) }
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("corpus-row-\(index)")
-            .accessibilityLabel(accessibilityLabel(for: index))
-            .task { await loadDifficulty(index) }
+          } header: {
+            HStack(spacing: 8) {
+              Text(headerText)
+              Spacer()
+              if let rating = ratingProgress {
+                ProgressView()
+                  .controlSize(.small)
+                Text("rating \(rating.done) of \(rating.total)")
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
+              }
+            }
           }
-        } header: {
-          Text(headerText)
         }
-      }
-      .listStyle(.plain)
-      .searchable(text: $query, prompt: "Digits in the puzzle")
-      .navigationTitle(corpus.name)
+        .listStyle(.plain)
+        .searchable(text: $query, prompt: "Puzzle digits, e.g. 530070")
+        .navigationTitle(corpus.name)
       }
       .toolbar {
         #if os(iOS)
@@ -122,6 +155,18 @@ public struct CorpusBrowserView: View {
               Label("Sort", systemImage: "arrow.up.arrow.down")
             }
           }
+          ToolbarItem(placement: .primaryAction) {
+            Menu {
+              Picker("Show", selection: $filter) {
+                ForEach(CorpusFilter.allCases) { option in
+                  Text(option.title).tag(option)
+                }
+              }
+              .pickerStyle(.inline)
+            } label: {
+              Label("Filter", systemImage: "line.3.horizontal.decrease.circle")
+            }
+          }
         #endif
         ToolbarItem(placement: .confirmationAction) {
           Button("Close") { dismiss() }
@@ -133,19 +178,33 @@ public struct CorpusBrowserView: View {
         if sort == .difficulty { await rateEverything() }
       }
     }
-    // Wide enough for the search field, the sort pop-up and the reverse toggle on
-    // one line: at 360 the toggle was pushed past the sheet's edge.
-    .frame(minWidth: 560, minHeight: 460)
+    // Wide enough for the search field, the filter, the sort pop-up and the
+    // reverse toggle on one line: at 360 the toggle was pushed past the sheet's
+    // edge.
+    .frame(minWidth: 660, minHeight: 460)
   }
 
-  /// A search field and a sort control, always visible: `.searchable` has no
-  /// home in a macOS sheet, and a toolbar item there collapses out of sight.
+  /// A search field, a filter and a sort control, always visible: `.searchable`
+  /// has no home in a macOS sheet, and a toolbar item there collapses out of
+  /// sight.
   private var controls: some View {
     HStack(spacing: 10) {
-      TextField("Digits in the puzzle", text: $query)
+      TextField("Puzzle digits, e.g. 530070", text: $query)
         .textFieldStyle(.roundedBorder)
-        .frame(minWidth: 140, maxWidth: 260)
+        .frame(minWidth: 140, maxWidth: 220)
       Spacer()
+
+      Picker("Show", selection: $filter) {
+        ForEach(CorpusFilter.allCases) { option in
+          Text(option.title).tag(option)
+        }
+      }
+      .labelsHidden()
+      .pickerStyle(.menu)
+      .frame(width: 140)
+      .fixedSize()
+      .accessibilityIdentifier("corpus-filter")
+
       Picker("Sort by", selection: $sort) {
         ForEach(CorpusSort.allCases) { order in
           Text(order.title).tag(order)
@@ -176,13 +235,23 @@ public struct CorpusBrowserView: View {
   }
 
   private var matches: [Int] {
-    corpus.indices(
+    let ordered = corpus.indices(
       matching: query, sortedBy: sort, history: history, iterations: iterations,
       reversed: reverseOrder)
+    guard filter != .all else { return ordered }
+    return ordered.filter { index in
+      let record = history?.record(for: corpus.puzzleDigits(at: index))
+      switch filter {
+      case .all: return true
+      case .unsolved: return record?.lastSolved == nil
+      case .started: return record?.lastSolved == nil && record?.lastLoaded != nil
+      case .solved: return record?.lastSolved != nil
+      }
+    }
   }
 
   private var headerText: String {
-    query.isEmpty
+    query.isEmpty && filter == .all
       ? "\(corpus.count) puzzles"
       : "\(matches.count) of \(corpus.count) matching"
   }
@@ -191,7 +260,7 @@ public struct CorpusBrowserView: View {
 
   private func difficulty(for index: Int) -> Difficulty? {
     if let known = iterations[index] { return Difficulty(iterations: known) }
-    if let cached = history?.record(for: corpus.puzzles[index].digits)?.iterations {
+    if let cached = history?.record(for: corpus.puzzleDigits(at: index))?.iterations {
       return Difficulty(iterations: cached)
     }
     return nil
@@ -199,18 +268,21 @@ public struct CorpusBrowserView: View {
 
   @ViewBuilder
   private func trailing(for index: Int) -> some View {
-    let record = history?.record(for: corpus.puzzles[index].digits)
+    let record = history?.record(for: corpus.puzzleDigits(at: index))
     VStack(alignment: .trailing, spacing: 2) {
       Text(difficulty(for: index)?.title ?? "…")
         .font(.caption.weight(.semibold))
         .foregroundStyle(color(for: difficulty(for: index)))
-      if let solved = record?.lastSolved {
-        Text("solved \(Self.day.string(from: solved))" +
-          (record?.solveSeconds.map { " · \(seconds($0))" } ?? ""))
+      if let best = record?.solveSeconds {
+        Text("best \(seconds(best))")
           .font(.caption2)
           .foregroundStyle(.secondary)
       }
-      if let loaded = record?.lastLoaded {
+      if let solved = record?.lastSolved {
+        Text("solved \(Self.day.string(from: solved))")
+          .font(.caption2)
+          .foregroundStyle(.tertiary)
+      } else if let loaded = record?.lastLoaded {
         Text("opened \(Self.day.string(from: loaded))")
           .font(.caption2)
           .foregroundStyle(.tertiary)
@@ -227,26 +299,35 @@ public struct CorpusBrowserView: View {
     }
   }
 
-  /// Rates every puzzle that has no node count yet, off the main actor, and
-  /// folds the results into one history write.
+  /// Rates every puzzle that has no node count yet, off the main actor, in
+  /// batches so the header can report progress, and folds the results into one
+  /// history write.
   private func rateEverything() async {
     let missing = corpus.puzzles.indices.filter { difficulty(for: $0) == nil }
     guard !missing.isEmpty else { return }
-    let puzzles = missing.map { corpus.puzzles[$0] }
-    let values = await Task.detached(priority: .utility) {
-      puzzles.map { Solver.solve($0, maxSolutions: 1).iterations }
-    }.value
+    ratingProgress = (0, missing.count)
+    defer { ratingProgress = nil }
 
     var pairs: [String: Int] = [:]
-    for (offset, index) in missing.enumerated() {
-      iterations[index] = values[offset]
-      pairs[corpus.puzzles[index].digits] = values[offset]
+    var start = 0
+    while start < missing.count {
+      let end = min(start + 512, missing.count)
+      let slice = Array(missing[start..<end])
+      let values = await Task.detached(priority: .utility) { [corpus] in
+        slice.map { Solver.solve(corpus.puzzles[$0], maxSolutions: 1).iterations }
+      }.value
+      for (offset, index) in slice.enumerated() {
+        iterations[index] = values[offset]
+        pairs[corpus.puzzleDigits(at: index)] = values[offset]
+      }
+      start = end
+      ratingProgress = (start, missing.count)
     }
     history?.cacheIterations(pairs)
   }
 
   private func accessibilityLabel(for index: Int) -> String {
-    let record = history?.record(for: corpus.puzzles[index].digits)
+    let record = history?.record(for: corpus.puzzleDigits(at: index))
     var parts = ["Puzzle \(index + 1)", difficulty(for: index)?.title ?? "difficulty unknown"]
     if let solved = record?.lastSolved {
       parts.append("last solved \(solved.formatted(date: .abbreviated, time: .shortened))")

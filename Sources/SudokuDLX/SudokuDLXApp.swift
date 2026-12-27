@@ -44,6 +44,30 @@ struct SudokuDLXApp: App {
         Button("Check Digits") { model.checkDigits() }
         Button("Hint") { model.hint() }
         Divider()
+        Button(model.showsSolution ? "Show Puzzle" : "Show Solution") {
+          model.toggleSolutionView()
+        }
+        .disabled(model.solutions.isEmpty)
+        Button("Next Solution") { model.stepSolution(1) }
+          .keyboardShortcut("]", modifiers: .command)
+          .disabled(!model.canStepSolutions)
+        Button("Previous Solution") { model.stepSolution(-1) }
+          .keyboardShortcut("[", modifiers: .command)
+          .disabled(!model.canStepSolutions)
+        Divider()
+        Toggle(
+          "Pencil Marks",
+          isOn: Binding(
+            get: { model.notesMode }, set: { model.notesMode = $0 }))
+        Toggle(
+          "Edit Givens",
+          isOn: Binding(
+            get: { model.editingGivens }, set: { model.editingGivens = $0 }))
+        Toggle(
+          "Show Timer",
+          isOn: Binding(
+            get: { model.showsTimer }, set: { model.showsTimer = $0 }))
+        Divider()
         Button("Copy Grid") { model.copyPuzzle() }
           .keyboardShortcut("c", modifiers: [.command, .shift])
         Button("Paste Puzzle") { model.pastePuzzle() }

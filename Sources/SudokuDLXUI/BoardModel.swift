@@ -28,12 +28,17 @@ public final class BoardModel {
   }
 
   public var grid = Grid()
+  /// The grid exactly as the puzzle was loaded, so a replacement can be undone
+  /// and the given editor's corrections can be detected.
+  public private(set) var puzzleDigits = Grid().digits
   public var selected: Int?
   public var solutions: [Grid] = []
   public var solutionIndex = 0
+  /// Search nodes the last solve needed for its first answer; the corpus
+  /// difficulty buckets use the same measure.
+  public private(set) var solutionNodes: Int?
   public var showsSolution = false
   public var status: Status = .ready
-  public var elapsed: TimeInterval = 0
   /// True while a solve is running off the main actor. Any edit, load or clear
   /// cancels it; until then the Solve control is disabled.
   public private(set) var isSolving = false
@@ -43,6 +48,15 @@ public final class BoardModel {
   public private(set) var candidates: [UInt16] = Array(repeating: 0, count: Grid.cellCount)
   /// When true, entering a digit toggles a pencil mark instead of the cell.
   public var notesMode = false
+  /// When true the puzzle's givens can be edited: typing over a clue corrects
+  /// it and it stays a clue, erasing one removes it from the puzzle. Off by
+  /// default so a stray tap cannot rewrite the puzzle.
+  public var editingGivens = false
+  /// Whether the hand-solve clock, and its final time, are shown. Remembered
+  /// across launches, unlike `editingGivens`.
+  public var showsTimer: Bool {
+    didSet { defaults.set(showsTimer, forKey: SettingsKey.showsTimer) }
+  }
   /// Cells whose entry disagrees with the puzzle's unique solution, as of the
   /// last check. Any edit clears them.
   public private(set) var wrongCells: Set<Int> = []
@@ -65,8 +79,13 @@ public final class BoardModel {
   /// Puzzles drawn by *New puzzle*; nil means the bundled corpus.
   private let corpus: Corpus?
 
-  /// When the puzzle on screen was loaded, for the person's own solve time.
-  private var startedAt = Date.now
+  /// Seconds the hand-solve clock has banked across pauses and relaunches.
+  private var bankedTime: TimeInterval = 0
+  /// When the current running stretch began; nil while the clock is paused or
+  /// the puzzle on screen is finished.
+  private var runningSince: Date?
+  /// The final hand-solve time, once the grid was completed by hand.
+  public private(set) var handSolveSeconds: TimeInterval?
 
   /// Which cells held a given digit when the puzzle was loaded. A digit the
   /// person types later is not a clue, even in the same cell.
@@ -87,6 +106,7 @@ public final class BoardModel {
     self.defaults = defaults
     self.history = history ?? CorpusHistory(defaults: defaults)
     self.corpus = corpus
+    showsTimer = defaults.object(forKey: SettingsKey.showsTimer) as? Bool ?? true
     samples = Self.loadSamples()
     if ProcessInfo.processInfo.arguments.contains("-reset-session") {
       clearSession()
@@ -117,14 +137,39 @@ public final class BoardModel {
 
   public var canStepSolutions: Bool { showsSolution && solutions.count > 1 }
 
-  /// Whole-grid snapshots, oldest first. A copy of 81 bytes per keystroke is
+  /// True when the grid holds work a puzzle swap would discard: typed digits,
+  /// pencil marks, or corrections made with the given editor.
+  public var hasWork: Bool {
+    grid.digits != puzzleDigits || candidates.contains { $0 != 0 }
+  }
+
+  /// True when the person finished the puzzle themselves.
+  public var isCompleteByHand: Bool {
+    grid.isSolved && handSolveSeconds != nil && !showsSolution
+  }
+
+  /// Whether Check can run: not during a solve, a check, or while an answer is
+  /// on screen.
+  public var canCheck: Bool { !isSolving && !isChecking && !showsSolution }
+
+  /// Whether Hint has somewhere to write: an empty cell is selected.
+  public var canHint: Bool {
+    guard !isSolving, !isChecking, !showsSolution, let index = selected else { return false }
+    return grid[index] == 0
+  }
+
+  /// Whole-puzzle snapshots, oldest first. A copy of 81 bytes per keystroke is
   /// cheaper to get right than per-cell deltas and covers Clear as well; the
-  /// clue mask and the pencil marks travel with the grid so undo restores all
-  /// three.
+  /// clue mask, the pencil marks, the puzzle's identity, its name and the clock
+  /// travel with the grid, so undo can bring back the puzzle a load replaced.
   private struct Snapshot {
     let grid: Grid
     let clues: [Bool]
     let candidates: [UInt16]
+    let puzzleDigits: String
+    let sampleName: String?
+    let elapsed: TimeInterval
+    let handSeconds: TimeInterval?
   }
 
   private var undoTimeline: [Snapshot] = []
@@ -148,6 +193,12 @@ public final class BoardModel {
     if let checkSummary { return checkSummary }
     switch status {
     case .ready:
+      if grid.isSolved {
+        if let seconds = handSolveSeconds {
+          return showsTimer ? "Solved in \(Self.clock(seconds))" : "Solved"
+        }
+        return "Grid complete."
+      }
       let clueCount = clues.count { $0 }
       let filled = grid.cells.count { $0 != 0 }
       if filled == 0 { return "Empty grid" }
@@ -164,17 +215,38 @@ public final class BoardModel {
     }
   }
 
-  public var elapsedText: String? {
-    elapsed > 0 ? formatted(elapsed) : nil
+  /// A player-facing summary of the last solve: the difficulty bucket and the
+  /// search size, instead of the engine's microsecond timing.
+  public var solveDetailText: String? {
+    guard !solutions.isEmpty, let nodes = solutionNodes else { return nil }
+    return "\(Difficulty(iterations: nodes).title) · \(nodes) nodes"
   }
 
-  /// Whether the hand-solve clock is running: the grid is not complete.
-  public var isTiming: Bool { !grid.isSolved }
+  /// Whether the hand-solve clock is running. It stops when the grid is
+  /// finished and while the app is in the background.
+  public var isTiming: Bool { runningSince != nil }
 
-  /// How long the current puzzle has been on screen. The view calls this from a
-  /// `TimelineView`, which supplies the ticking date.
+  /// How long the puzzle has been on screen, excluding paused stretches and
+  /// the time the app spent closed. The view calls this from a `TimelineView`,
+  /// which supplies the ticking date.
   public func handSolveTime(at date: Date = .now) -> TimeInterval {
-    max(0, date.timeIntervalSince(startedAt))
+    let running = runningSince.map { max(0, date.timeIntervalSince($0)) } ?? 0
+    return bankedTime + running
+  }
+
+  /// Stops the hand-solve clock and banks the time so far, so a night in the
+  /// background does not count. Called when the app leaves the foreground.
+  public func pauseHandTimer() {
+    guard runningSince != nil else { return }
+    bankedTime = handSolveTime()
+    runningSince = nil
+    persist()
+  }
+
+  /// Restarts the clock on a puzzle that still needs work.
+  public func resumeHandTimer() {
+    guard runningSince == nil, !grid.isSolved else { return }
+    runningSince = .now
   }
 
   public func handSolveText(at date: Date = .now) -> String {
@@ -194,11 +266,15 @@ public final class BoardModel {
       toggleNote(value)
       return
     }
+    // A clue belongs to the puzzle, not the person: typing over it would change
+    // the puzzle out from under Check and Hint. The given editor lifts that.
+    guard editingGivens || !isClue(index) else { return }
     guard grid[index] != value else { return }
+    let given = editingGivens && isClue(index)
     pushUndo()
     grid[index] = value
     candidates[index] = 0
-    clues[index] = false
+    clues[index] = given
     sampleName = nil
     invalidateSolutions()
     recordIfSolvedByHand()
@@ -235,6 +311,7 @@ public final class BoardModel {
       persist()
       return
     }
+    guard editingGivens || !isClue(index) else { return }
     pushUndo()
     grid[index] = 0
     clues[index] = false
@@ -243,44 +320,38 @@ public final class BoardModel {
     persist()
   }
 
-  /// A puzzle completed by hand is a solve too: the time is how long the grid
-  /// has been on screen, and the node count comes from the engine.
+  /// A puzzle completed by hand is a solve too: the time is how long the clock
+  /// ran, and the node count comes from the engine.
   private func recordIfSolvedByHand() {
     guard grid.isSolved else { return }
+    let seconds = handSolveTime()
+    bankedTime = seconds
+    runningSince = nil
+    handSolveSeconds = seconds
     let iterations = Solver.solve(grid, maxSolutions: 1).firstSolutionNodes
-    history.markSolved(
-      grid.digits,
-      seconds: Date.now.timeIntervalSince(startedAt),
-      iterations: iterations)
+    history.markSolved(grid.digits, seconds: seconds, iterations: iterations)
   }
 
-  /// Puts the grid back the way it was before the last edit, including a Clear.
+  /// Puts the puzzle back the way it was before the last edit, including a
+  /// Clear and the load that replaced a different puzzle.
   public func undo() {
     guard let previous = undoTimeline.popLast() else { return }
-    redoTimeline.append(Snapshot(grid: grid, clues: clues, candidates: candidates))
+    redoTimeline.append(makeSnapshot())
     if redoTimeline.count > Self.undoLimit {
       redoTimeline.removeFirst()
     }
-    grid = previous.grid
-    clues = previous.clues
-    candidates = previous.candidates
-    sampleName = nil
-    invalidateSolutions()
+    restore(previous)
     persist()
   }
 
   /// Replays an undone edit, until the next edit makes that history moot.
   public func redo() {
     guard let next = redoTimeline.popLast() else { return }
-    undoTimeline.append(Snapshot(grid: grid, clues: clues, candidates: candidates))
+    undoTimeline.append(makeSnapshot())
     if undoTimeline.count > Self.undoLimit {
       undoTimeline.removeFirst()
     }
-    grid = next.grid
-    clues = next.clues
-    candidates = next.candidates
-    sampleName = nil
-    invalidateSolutions()
+    restore(next)
     persist()
   }
 
@@ -305,7 +376,10 @@ public final class BoardModel {
     grid.clear()
     clues = Array(repeating: false, count: Grid.cellCount)
     candidates = Array(repeating: 0, count: Grid.cellCount)
-    startedAt = .now
+    puzzleDigits = grid.digits
+    bankedTime = 0
+    handSolveSeconds = nil
+    runningSince = .now
     selected = 0
     sampleName = nil
     resetSolutions()
@@ -348,15 +422,26 @@ public final class BoardModel {
   }
 
   public func load(_ newGrid: Grid) {
+    // A puzzle swap discards whatever was typed; keep it in the undo timeline
+    // so the previous puzzle, with its notes and its clock, can come back.
+    if hasWork {
+      pushUndo()
+    } else {
+      undoTimeline.removeAll()
+      redoTimeline.removeAll()
+    }
     grid = newGrid
     clues = newGrid.cells.map { $0 != 0 }
     candidates = Array(repeating: 0, count: Grid.cellCount)
+    puzzleDigits = newGrid.digits
     sampleName = nil
-    selected = nil
-    undoTimeline.removeAll()
-    redoTimeline.removeAll()
+    // Land on the first empty cell: without a selection the number pad is
+    // enabled with nowhere to type, so every tap is a silent no-op.
+    selected = newGrid.cells.firstIndex { $0 == 0 }
     resetSolutions()
-    startedAt = .now
+    bankedTime = 0
+    handSolveSeconds = nil
+    runningSince = newGrid.isSolved ? nil : .now
     history.markLoaded(newGrid.digits)
     persist()
   }
@@ -382,7 +467,6 @@ public final class BoardModel {
     solveCancellation = cancellation
     isSolving = true
     status = .ready
-    elapsed = 0
     Task {
       let report = await Task.detached(priority: .userInitiated) {
         Solver.solve(puzzle, maxSolutions: limit, timeLimit: 2.5, cancellation: cancellation)
@@ -401,10 +485,12 @@ public final class BoardModel {
     solveCancellation = nil
     isSolving = false
     guard !report.cancelled, grid == puzzle else { return }
-    elapsed = report.elapsed
+    solutionNodes = report.firstSolutionNodes
     solutions = report.solutions
     solutionIndex = 0
-    showsSolution = !report.solutions.isEmpty
+    // Do not swap the board out from under the person: the answer is one tap
+    // away through the solution controls.
+    showsSolution = false
     if report.contradictoryClues {
       status = .contradictoryClues
     } else if report.solutions.isEmpty {
@@ -585,10 +671,35 @@ public final class BoardModel {
 
   private func pushUndo() {
     redoTimeline.removeAll()
-    undoTimeline.append(Snapshot(grid: grid, clues: clues, candidates: candidates))
+    undoTimeline.append(makeSnapshot())
     if undoTimeline.count > Self.undoLimit {
       undoTimeline.removeFirst()
     }
+  }
+
+  private func makeSnapshot() -> Snapshot {
+    Snapshot(
+      grid: grid,
+      clues: clues,
+      candidates: candidates,
+      puzzleDigits: puzzleDigits,
+      sampleName: sampleName,
+      elapsed: handSolveTime(),
+      handSeconds: handSolveSeconds)
+  }
+
+  /// Restores a snapshot, including the puzzle's identity and its clock. Undo
+  /// always happens in the foreground, so an unfinished puzzle resumes timing.
+  private func restore(_ snapshot: Snapshot) {
+    grid = snapshot.grid
+    clues = snapshot.clues
+    candidates = snapshot.candidates
+    puzzleDigits = snapshot.puzzleDigits
+    sampleName = snapshot.sampleName
+    bankedTime = snapshot.elapsed
+    handSolveSeconds = snapshot.handSeconds
+    runningSince = snapshot.grid.isSolved ? nil : .now
+    invalidateSolutions()
   }
 
   private func invalidateSolutions() {
@@ -600,9 +711,9 @@ public final class BoardModel {
     cancelCheck()
     solutions = []
     solutionIndex = 0
+    solutionNodes = nil
     showsSolution = false
     status = .ready
-    elapsed = 0
   }
 
   private var solvedSummary: String {
@@ -614,19 +725,19 @@ public final class BoardModel {
     return "Unique solution"
   }
 
-  private func formatted(_ seconds: TimeInterval) -> String {
-    seconds < 0.001
-      ? String(format: "%.0f µs", seconds * 1_000_000)
-      : seconds < 1 ? String(format: "%.1f ms", seconds * 1000) : String(format: "%.2f s", seconds)
-  }
-
   // MARK: Session
+
+  private enum SettingsKey {
+    static let showsTimer = "ui.showsTimer"
+  }
 
   private enum SessionKey {
     static let grid = "session.grid"
     static let clues = "session.clues"
     static let candidates = "session.candidates"
+    static let puzzle = "session.puzzle"
     static let name = "session.name"
+    static let elapsed = "session.elapsed"
   }
 
   /// The bundled corpus is parsed once per process; 7,463 puzzles take about a
@@ -640,13 +751,15 @@ public final class BoardModel {
     return corpus
   }
 
-  /// Writes the puzzle, the clue mask, the pencil marks and the puzzle's name
-  /// so a relaunch opens where the last one stopped instead of drawing a new
-  /// puzzle over the work.
+  /// Writes the puzzle, the clue mask, the pencil marks, the puzzle's identity
+  /// and its name so a relaunch opens where the last one stopped instead of
+  /// drawing a new puzzle over the work.
   private func persist() {
     defaults.set(grid.digits, forKey: SessionKey.grid)
     defaults.set(clues.map { $0 ? "1" : "0" }.joined(), forKey: SessionKey.clues)
     defaults.set(Self.encodeCandidates(candidates), forKey: SessionKey.candidates)
+    defaults.set(puzzleDigits, forKey: SessionKey.puzzle)
+    defaults.set(handSolveTime(), forKey: SessionKey.elapsed)
     if let sampleName {
       defaults.set(sampleName, forKey: SessionKey.name)
     } else {
@@ -663,7 +776,10 @@ public final class BoardModel {
     // every filled cell treated as a clue and empty notes, overwriting both.
     let mask = defaults.string(forKey: SessionKey.clues)
     let notes = defaults.string(forKey: SessionKey.candidates)
+    let puzzle = defaults.string(forKey: SessionKey.puzzle)
+    let elapsed = defaults.double(forKey: SessionKey.elapsed)
     load(saved)
+    if let puzzle { puzzleDigits = puzzle }
     if let mask, mask.count == Grid.cellCount {
       clues = mask.map { $0 == "1" }
     }
@@ -671,13 +787,21 @@ public final class BoardModel {
       candidates = restored
     }
     sampleName = defaults.string(forKey: SessionKey.name)
+    // `load` starts the clock at zero; the puzzle was already under way, so
+    // resume from the banked time instead of counting from nothing.
+    bankedTime = elapsed
+    if saved.isSolved {
+      runningSince = nil
+      handSolveSeconds = elapsed > 0 ? elapsed : nil
+    }
     persist()
     return true
   }
 
   private func clearSession() {
     for key in [
-      SessionKey.grid, SessionKey.clues, SessionKey.candidates, SessionKey.name,
+      SessionKey.grid, SessionKey.clues, SessionKey.candidates, SessionKey.puzzle,
+      SessionKey.name, SessionKey.elapsed,
     ] {
       defaults.removeObject(forKey: key)
     }

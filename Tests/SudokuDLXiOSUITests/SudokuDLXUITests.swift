@@ -30,6 +30,7 @@ final class SudokuDLXUITests: XCTestCase {
   func testSampleMenuLoadsAPuzzleFromTheBundle() {
     let app = launchApp()
     app.buttons["Menu"].tap()
+    app.buttons["Samples"].tap()
     app.buttons["Platinum Blonde"].tap()
 
     XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 5))
@@ -65,7 +66,15 @@ final class SudokuDLXUITests: XCTestCase {
     app.buttons["Solve"].tap()
     XCTAssertTrue(app.staticTexts["Unique solution"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.staticTexts["1 of 1"].exists)
-    XCTAssertFalse(gridValue(in: app).contains("0"), "solved grid still has blanks")
+    XCTAssertEqual(
+      Array(gridValue(in: app)).first, "8", "Solve must leave the person's grid on screen")
+
+    app.buttons["Solution"].tap()
+    let answered = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "NOT (value CONTAINS '0')"), object: grid)
+    XCTAssertEqual(
+      XCTWaiter().wait(for: [answered], timeout: 5), .completed,
+      "the solution view should show a finished grid")
   }
 
   func testClearEmptiesTheGrid() {
@@ -96,6 +105,26 @@ final class SudokuDLXUITests: XCTestCase {
 
     assertGridBecomes(
       "000000000000472603030086000605000302014863075009000001502001000093600020067238040", in: app)
+  }
+
+  /// The filter keeps the list to what the history says was solved or not.
+  func testCorpusFilterNarrowsTheList() {
+    let app = launchApp()
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
+
+    app.buttons["Menu"].tap()
+    app.buttons["Browse bundled corpus"].tap()
+    XCTAssertTrue(app.buttons["corpus-row-0"].waitForExistence(timeout: 10))
+
+    app.buttons["Filter"].tap()
+    app.buttons["Solved"].tap()
+    XCTAssertTrue(
+      app.staticTexts["0 of 7463 matching"].waitForExistence(timeout: 5),
+      "nothing has been solved yet, so the solved filter should be empty")
+
+    app.buttons["Filter"].tap()
+    app.buttons["All puzzles"].tap()
+    XCTAssertTrue(app.staticTexts["7463 puzzles"].waitForExistence(timeout: 5))
   }
 
   func testCorpusSearchNarrowsTheList() {
@@ -191,6 +220,75 @@ final class SudokuDLXUITests: XCTestCase {
       "activating a cell should select it")
   }
 
+  /// A given is locked until the editor is unlocked; unlocking corrects it in
+  /// place instead of turning it into an entry.
+  func testGivensCanBeEditedOnlyWhenUnlocked() {
+    let app = launchApp()
+    let grid = app.descendants(matching: .any)["Sudoku grid"]
+    XCTAssertTrue(grid.waitForExistence(timeout: 10))
+
+    // The last cell of the first row is the given 2.
+    let offset = CGVector(dx: 0.94, dy: 0.06)
+    let cell = app.descendants(matching: .any)["Row 1, column 9"]
+    grid.coordinate(withNormalizedOffset: offset).tap()
+    app.buttons["3"].tap()
+    XCTAssertEqual(cell.value as? String, "2", "a locked given must not take a digit")
+
+    app.buttons["Menu"].tap()
+    app.descendants(matching: .any)["Edit givens"].tap()
+
+    grid.coordinate(withNormalizedOffset: offset).tap()
+    app.buttons["3"].tap()
+    let corrected = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", "3"), object: cell)
+    XCTAssertEqual(
+      XCTWaiter().wait(for: [corrected], timeout: 5), .completed,
+      "the given editor should replace the clue's digit")
+  }
+
+  /// The hand-solve clock is optional, and turning it back on restores it.
+  func testTheTimerCanBeHidden() {
+    let app = launchApp()
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
+
+    let clock = app.staticTexts.matching(
+      NSPredicate(format: "label MATCHES %@", "[0-9]+:[0-9][0-9]")
+    ).firstMatch
+    XCTAssertTrue(clock.waitForExistence(timeout: 5), "the timer should start visible")
+
+    app.buttons["Menu"].tap()
+    app.descendants(matching: .any)["Show timer"].tap()
+    let hidden = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "exists == false"), object: clock)
+    XCTAssertEqual(
+      XCTWaiter().wait(for: [hidden], timeout: 5), .completed,
+      "turning the timer off should hide the clock")
+
+    app.buttons["Menu"].tap()
+    app.descendants(matching: .any)["Show timer"].tap()
+    XCTAssertTrue(clock.waitForExistence(timeout: 5), "the choice should be reversible")
+  }
+
+  /// Finishing the last cell celebrates the solve and offers the next puzzle.
+  func testCompletingAPuzzleOffersTheNextOne() {
+    // The classic completed grid minus its last cell: entering 9 finishes it.
+    let almost =
+      "534678912672195348198342567859761423426853791713924856961537284287419635345286170"
+    let app = launchApp(puzzle: almost)
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
+
+    app.buttons["9"].tap()
+    XCTAssertTrue(app.staticTexts["Ready for another?"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["next-puzzle"].exists)
+
+    app.buttons["next-puzzle"].tap()
+    let title = app.navigationBars.matching(
+      NSPredicate(format: "identifier BEGINSWITH 'Puzzle '")
+    ).firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 5), "Next puzzle should draw from the corpus")
+    XCTAssertFalse(app.staticTexts["Ready for another?"].exists)
+  }
+
   func testHandSolveClockIsVisible() {
     let app = launchApp()
     XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
@@ -207,7 +305,7 @@ final class SudokuDLXUITests: XCTestCase {
     XCTAssertTrue(grid.waitForExistence(timeout: 10))
 
     grid.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.06)).tap()
-    app.switches["Notes"].tap()
+    app.buttons["Notes"].tap()
     app.buttons["3"].tap()
 
     let cell = app.descendants(matching: .any)["Row 1, column 1"]
@@ -280,6 +378,7 @@ final class SudokuDLXUITests: XCTestCase {
     app.buttons["Undo"].tap()
     app.buttons["Solve"].tap()
     XCTAssertTrue(app.staticTexts["Unique solution"].waitForExistence(timeout: 10))
+    app.buttons["Solution"].tap()
 
     let solved = XCTAttachment(screenshot: app.screenshot())
     solved.name = "digit-colours-solved"
