@@ -1,0 +1,172 @@
+import SudokuDLXKit
+import SwiftUI
+
+/// The grid itself, drawn on a canvas so the box rules and the outer frame are
+/// a single crisp path rather than stacked borders.
+struct BoardView: View {
+  @Bindable var model: BoardModel
+  @FocusState private var isFocused: Bool
+
+  private let boxLine: CGFloat = 2.5
+  private let thinLine: CGFloat = 0.75
+
+  var body: some View {
+    GeometryReader { proxy in
+      let side = min(proxy.size.width, proxy.size.height)
+      Canvas { context, size in
+        draw(&context, size: size)
+      }
+      .frame(width: side, height: side)
+      .background(Color(nsColor: .textBackgroundColor))
+      .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.18)))
+      .contentShape(Rectangle())
+      .onTapGesture { location in
+        select(at: location, side: side)
+      }
+      .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+    }
+    .aspectRatio(1, contentMode: .fit)
+    .focusable()
+    .focusEffectDisabled()
+    .focused($isFocused)
+    .onAppear { isFocused = true }
+    .onKeyPress { press in handle(press) }
+    .accessibilityLabel("Sudoku grid")
+  }
+
+  // MARK: Drawing
+
+  private func draw(_ context: inout GraphicsContext, size: CGSize) {
+    let cell = min(size.width, size.height) / 9
+    let board = model.board
+    let selected = model.selected
+    let conflicts = model.conflicts
+    let selectedValue = selected.map { model.grid[$0] } ?? 0
+
+    for index in 0..<Grid.cellCount {
+      let rect = self.rect(for: index, cell: cell)
+      if let fill = background(
+        index: index,
+        selected: selected,
+        value: selectedValue,
+        conflicts: conflicts,
+        cell: model.grid[index]
+      ) {
+        context.fill(Path(rect), with: .color(fill))
+      }
+    }
+
+    var thin = Path()
+    var thick = Path()
+    for i in 0...9 {
+      let offset = CGFloat(i) * cell
+      let isBoxLine = i % 3 == 0
+      if isBoxLine {
+        thick.move(to: CGPoint(x: offset, y: 0))
+        thick.addLine(to: CGPoint(x: offset, y: cell * 9))
+        thick.move(to: CGPoint(x: 0, y: offset))
+        thick.addLine(to: CGPoint(x: cell * 9, y: offset))
+      } else {
+        thin.move(to: CGPoint(x: offset, y: 0))
+        thin.addLine(to: CGPoint(x: offset, y: cell * 9))
+        thin.move(to: CGPoint(x: 0, y: offset))
+        thin.addLine(to: CGPoint(x: cell * 9, y: offset))
+      }
+    }
+    context.stroke(thin, with: .color(.primary.opacity(0.22)), lineWidth: thinLine)
+    context.stroke(thick, with: .color(.primary.opacity(0.75)), lineWidth: boxLine)
+
+    for index in 0..<Grid.cellCount where board[index] != 0 {
+      // A clue keeps its value in both views, so it stays bold and plain while
+      // the digits the engine filled in are drawn in the accent colour.
+      let isClue = model.grid[index] != 0 && board[index] == model.grid[index]
+      let text = Text(String(board[index]))
+        .font(.system(size: cell * 0.6, weight: isClue ? .semibold : .regular, design: .rounded))
+        .foregroundStyle(color(for: index, conflicts: conflicts, isClue: isClue))
+      context.draw(text, at: center(of: index, cell: cell), anchor: .center)
+    }
+
+    if let selected {
+      let rect = self.rect(for: selected, cell: cell).insetBy(dx: 1, dy: 1)
+      context.stroke(
+        Path(roundedRect: rect, cornerRadius: 3),
+        with: .color(.accentColor),
+        lineWidth: 2)
+    }
+  }
+
+  private func background(
+    index: Int,
+    selected: Int?,
+    value: UInt8,
+    conflicts: Set<Int>,
+    cell: UInt8
+  ) -> Color? {
+    if conflicts.contains(index) {
+      return .red.opacity(0.16)
+    }
+    if index == selected {
+      return .accentColor.opacity(0.22)
+    }
+    guard value != 0, cell == value else { return nil }
+    return .accentColor.opacity(0.12)
+  }
+
+  private func color(for index: Int, conflicts: Set<Int>, isClue: Bool) -> Color {
+    if conflicts.contains(index) { return .red }
+    return isClue ? .primary : .accentColor
+  }
+
+  private func rect(for index: Int, cell: CGFloat) -> CGRect {
+    CGRect(
+      x: CGFloat(index % 9) * cell,
+      y: CGFloat(index / 9) * cell,
+      width: cell,
+      height: cell)
+  }
+
+  private func center(of index: Int, cell: CGFloat) -> CGPoint {
+    CGPoint(x: (CGFloat(index % 9) + 0.5) * cell, y: (CGFloat(index / 9) + 0.5) * cell)
+  }
+
+  // MARK: Input
+
+  private func select(at location: CGPoint, side: CGFloat) {
+    let cell = side / 9
+    let column = min(8, max(0, Int(location.x / cell)))
+    let row = min(8, max(0, Int(location.y / cell)))
+    model.select(row * 9 + column)
+    isFocused = true
+  }
+
+  private func handle(_ press: KeyPress) -> KeyPress.Result {
+    if let character = press.characters.first,
+      let digit = character.wholeNumberValue, (1...9).contains(digit)
+    {
+      model.enter(UInt8(digit))
+      return .handled
+    }
+    switch press.key {
+    case .delete, .deleteForward, .space:
+      model.clearSelected()
+      return .handled
+    case .upArrow:
+      model.moveSelection(row: -1, column: 0)
+      return .handled
+    case .downArrow:
+      model.moveSelection(row: 1, column: 0)
+      return .handled
+    case .leftArrow:
+      model.moveSelection(row: 0, column: -1)
+      return .handled
+    case .rightArrow:
+      model.moveSelection(row: 0, column: 1)
+      return .handled
+    case .escape:
+      model.selected = nil
+      return .handled
+    default:
+      return .ignored
+    }
+  }
+}

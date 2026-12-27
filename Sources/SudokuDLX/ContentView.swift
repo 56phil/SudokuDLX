@@ -1,0 +1,175 @@
+import SudokuDLXKit
+import SwiftUI
+
+struct ContentView: View {
+  @Bindable var model: BoardModel
+
+  private let boardSide: CGFloat = 520
+
+  var body: some View {
+    HStack(spacing: 0) {
+      VStack(spacing: 16) {
+        BoardView(model: model)
+          .frame(width: boardSide, height: boardSide)
+        statusRow
+          .frame(width: boardSide)
+      }
+      .padding(24)
+
+      Divider()
+
+      controls
+        .frame(width: 260)
+        .padding(24)
+    }
+  }
+
+  private var statusRow: some View {
+    HStack(spacing: 10) {
+      Circle()
+        .fill(indicatorColor)
+        .frame(width: 8, height: 8)
+      Text(model.statusText)
+        .font(.callout)
+        .foregroundStyle(.primary)
+      Spacer()
+      if let elapsed = model.elapsedText {
+        Text(elapsed)
+          .font(.callout.monospacedDigit())
+          .foregroundStyle(.secondary)
+      }
+    }
+  }
+
+  private var indicatorColor: Color {
+    switch model.status {
+    case .ready: return .secondary
+    case .solved: return model.solutions.count == 1 ? .green : .orange
+    case .noSolution, .contradictoryClues: return .red
+    case .timedOut: return .yellow
+    }
+  }
+
+  private var controls: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      Text(model.sampleName ?? "Untitled grid")
+        .font(.headline)
+
+      VStack(alignment: .leading, spacing: 6) {
+        Text("Stop after")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+        Picker("Stop after", selection: $model.solutionLimit) {
+          Text("One solution").tag(1)
+          Text("Two solutions").tag(2)
+          Text("Ten solutions").tag(10)
+          Text("All solutions (max 1,000)").tag(1000)
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+      }
+
+      Button {
+        model.solve()
+      } label: {
+        Label("Solve", systemImage: "play.fill")
+          .frame(maxWidth: .infinity)
+      }
+      .buttonStyle(.borderedProminent)
+      .keyboardShortcut(.return, modifiers: .command)
+
+      if !model.solutions.isEmpty {
+        solutionNavigation
+      }
+
+      Divider()
+
+      VStack(alignment: .leading, spacing: 8) {
+        Button {
+          model.clearAll()
+        } label: {
+          Label("Clear grid", systemImage: "trash")
+            .frame(maxWidth: .infinity)
+        }
+        Button {
+          model.pastePuzzle()
+        } label: {
+          Label("Paste puzzle", systemImage: "doc.on.clipboard")
+            .frame(maxWidth: .infinity)
+        }
+        Button {
+          model.copyPuzzle()
+        } label: {
+          Label("Copy grid", systemImage: "doc.on.doc")
+            .frame(maxWidth: .infinity)
+        }
+      }
+      .buttonStyle(.bordered)
+
+      Divider()
+
+      VStack(alignment: .leading, spacing: 6) {
+        Text("Samples")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+        Menu {
+          ForEach(model.samples) { sample in
+            Button(sample.name) { model.load(sample) }
+          }
+        } label: {
+          Label("Load a sample puzzle", systemImage: "square.grid.3x3")
+            .frame(maxWidth: .infinity)
+        }
+      }
+
+      Spacer()
+    }
+  }
+
+  private var solutionNavigation: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 12) {
+        Button {
+          model.stepSolution(-1)
+        } label: {
+          Image(systemName: "chevron.left")
+        }
+        .disabled(!model.canStepSolutions)
+
+        Text(solutionLabel)
+          .font(.callout.monospacedDigit())
+          .frame(maxWidth: .infinity)
+
+        Button {
+          model.stepSolution(1)
+        } label: {
+          Image(systemName: "chevron.right")
+        }
+        .disabled(!model.canStepSolutions)
+      }
+      .buttonStyle(.bordered)
+
+      Button {
+        model.toggleSolutionView()
+      } label: {
+        Label(
+          model.showsSolution ? "Show puzzle" : "Show solution",
+          systemImage: model.showsSolution ? "square.grid.3x3" : "checkmark.square"
+        )
+        .frame(maxWidth: .infinity)
+      }
+      .buttonStyle(.bordered)
+    }
+  }
+
+  private var solutionLabel: String {
+    guard !model.solutions.isEmpty else { return "No solutions" }
+    let index = model.solutionIndex + 1
+    return
+      "\(index) of \(model.solutions.count)\(model.solutions.count >= model.solutionLimit ? "+" : "")"
+  }
+}
+
+#Preview {
+  ContentView(model: BoardModel())
+}
