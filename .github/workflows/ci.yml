@@ -9,18 +9,20 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# macos-15 is the arm64 image this account is provisioned for; macos-14 resolves
-# to a configuration it rejects ("macos-14-arm64-us-default is not supported").
-# Queue times are long and a job can be cancelled outright when no runner is
-# acquired, so a failed acquisition is worth a re-run before it is worth a code
-# change.
+# One macOS runner acquires both suites rather than two runners acquiring one
+# each. The arm64 macos-15 pool cancelled jobs that never found a runner three
+# times running ("not acquired by Runner of type hosted"), and every extra job
+# is another chance to lose the whole run to that. macos-14 is not an option:
+# this account rejects it ("macos-14-arm64-us-default is not supported").
+#
+# A job cancelled for want of a runner is worth a re-run, not a code change.
 jobs:
-  # The package: engine, model and shared UI, plus the macOS app it builds.
-  package:
-    name: package
+  macos:
+    name: macos
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
+
       - name: Select Xcode
         run: |
           chosen=$(ls /Applications | grep -E '^Xcode_(26|16)' | sort -V | tail -1)
@@ -30,25 +32,14 @@ jobs:
           fi
           xcodebuild -version
           swift --version
-      - name: Build
+
+      # The package: engine, model and shared UI, plus the macOS app it builds.
+      - name: Build package
         run: swift build -c release
-      - name: Test
+      - name: Test package
         run: swift test
 
-  # The iOS app, driven the way a user drives it: the UI tests in a simulator.
-  ios:
-    name: ios
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v5
-      - name: Select Xcode
-        run: |
-          chosen=$(ls /Applications | grep -E '^Xcode_(26|16)' | sort -V | tail -1)
-          if [ -n "$chosen" ]; then
-            echo "Selecting /Applications/$chosen"
-            sudo xcode-select -s "/Applications/$chosen"
-          fi
-          xcodebuild -version
+      # The iOS app, driven the way a user drives it: the UI tests in a simulator.
       - name: Pick an available iPhone simulator
         id: device
         run: |
@@ -61,7 +52,7 @@ jobs:
           fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "Using $name"
-      - name: Build and run UI tests
+      - name: Build and run iOS UI tests
         run: |
           xcodebuild -project SudokuDLXiOS.xcodeproj \
             -scheme SudokuDLXiOS \
