@@ -39,7 +39,7 @@ targets:
         PRODUCT_NAME: Sudoku DLX
         # The macOS bundle takes its version from the git tag; the iOS bundle
         # has no such hook, so this is the one place to bump alongside the tag.
-        MARKETING_VERSION: "0.4.0"
+        MARKETING_VERSION: "0.4.1"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
