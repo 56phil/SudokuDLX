@@ -75,6 +75,19 @@ public final class CorpusHistory {
     save()
   }
 
+  /// Caches many node counts with a single write — the browser rates the whole
+  /// corpus at once when the list is sorted by difficulty.
+  public func cacheIterations(_ values: [String: Int]) {
+    var changed = false
+    for (digits, iterations) in values where records[digits]?.iterations == nil {
+      var record = records[digits] ?? PuzzleRecord()
+      record.iterations = iterations
+      records[digits] = record
+      changed = true
+    }
+    if changed { save() }
+  }
+
   public func removeAll() {
     records.removeAll()
     save()
