@@ -7,9 +7,9 @@ over a dancing-links matrix — the same C++ exact-cover engine as
 [Solve_Sudoku_with_DLX](https://github.com/56phil/Solve_Sudoku_with_DLX), behind
 SwiftUI.
 
-![Sudoku DLX on macOS with the Platinum Blonde puzzle solved](docs/screenshot.png)
+![Sudoku DLX on macOS with the Platinum Blonde solution displayed](docs/screenshot.png)
 
-![The same puzzle on iPhone, with the number pad](docs/screenshot-ios.png)
+![The same puzzle on iPhone, with the number pad, Notes key and hand-solve clock](docs/screenshot-ios.png)
 
 ## What it does
 
@@ -161,12 +161,12 @@ stop a search that is already running.
 ## Tests
 
 ```sh
-swift test                 # engine, model, corpus, history and sorting, 53 tests
+swift test                 # engine, model, corpus, history and sorting, 54 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
   -destination 'platform=iOS Simulator,name=iPhone 17' test    # 23 UI tests
 ```
 
-The fifty-three unit tests cover the wrapper and the engine through it:
+The fifty-four unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
 cancellation, contradictory clues, malformed input, a completed grid being its
 own solution, the first-answer node count, conflict marking, the 81-digit round
@@ -174,15 +174,15 @@ trip, the matrix staying clean between solves — plus corpus parsing, search, t
 bundled count and reading a file from disk. The model tests run against an
 injected defaults suite and cover undo across a Clear, Clear ending the redo
 branch, a new edit ending it too, session restore keeping typed digits out of
-the clue mask, pencil marks through undo and relaunch, check and hint, the
-solution-count text at different limits, draws that skip the current puzzle
-and prefer never-opened ones, clues refusing typed and erased digits, the
-given editor correcting a clue in place and removing it on erase, the first
-empty cell being selected on load, the hand-solve clock pausing, surviving a
-relaunch and stopping on completion, the timer choice surviving a relaunch,
-solving leaving the grid on screen, an undo that brings back a replaced puzzle,
-Hint's need for an empty selected cell, and the solve report naming difficulty
-and search size instead of microseconds.
+the clue mask and a sample's name through a relaunch, pencil marks through
+undo and relaunch, check and hint, the solution-count text at different limits,
+draws that skip the current puzzle and prefer never-opened ones, clues refusing
+typed and erased digits, the given editor correcting a clue in place and
+removing it on erase, the first empty cell being selected on load, the hand-solve
+clock pausing, surviving a relaunch and stopping on completion, the timer choice
+surviving a relaunch, solving leaving the grid on screen, an undo that brings back
+a replaced puzzle, Hint's need for an empty selected cell, and the solve report
+naming difficulty and search size instead of microseconds.
 
 The iOS UI tests drive the real app in the simulator: the sample menu loads a
 puzzle from the resource bundle, a new puzzle is drawn from the corpus and
