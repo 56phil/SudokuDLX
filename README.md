@@ -1,5 +1,7 @@
 # Sudoku DLX
 
+[![ci](https://github.com/56phil/SudokuDLX/actions/workflows/ci.yml/badge.svg)](https://github.com/56phil/SudokuDLX/actions/workflows/ci.yml)
+
 A native macOS and iOS Sudoku app that solves puzzles with Knuth's Algorithm X
 over a dancing-links matrix — the same C++ exact-cover engine as
 [Solve_Sudoku_with_DLX](https://github.com/56phil/Solve_Sudoku_with_DLX), behind
@@ -24,6 +26,10 @@ SwiftUI.
   accent colour, and a clash between clues is marked red as you type.
 - Copy a grid out as 81 digits, or paste one in.
 - Ten bundled samples, including Platinum Blonde and AI Escargot.
+- A **puzzle corpus**: the 7,463-puzzle `r5M.txt` set ships with the app and
+  opens in a searchable list — clue-pattern thumbnail, clue count, tap to load.
+  Any puzzle file can be opened the same way: 81-digit lines, `puzzle,solution`
+  lines, or a results file with `#` markers.
 
 ## Build and run
 
@@ -69,8 +75,8 @@ Signing for a device needs a development team selected in the target's
 | Target | Language | Role |
 | --- | --- | --- |
 | `DLXCore` | C++17 | Dancing-links solver, the Sudoku→exact-cover encoder, and a small C interface (`include/dlx_c.h`) |
-| `SudokuDLXKit` | Swift | `Grid` and `Solver`: parsing, clue-conflict detection, solve reports with timing |
-| `SudokuDLXUI` | SwiftUI | The board, the model behind it and the bundled samples, shared by both apps |
+| `SudokuDLXKit` | Swift | `Grid`, `Solver`, `Corpus`: parsing, clue-conflict detection, solve reports with timing, and the bundled 7,463-puzzle corpus |
+| `SudokuDLXUI` | SwiftUI | The board, the model behind it, the sample puzzles and the corpus browser, shared by both apps |
 | `SudokuDLX` | SwiftUI | macOS window: side panel, menu commands, keyboard entry |
 | `SudokuDLXiOS` | SwiftUI | iOS window: number pad, toolbar, navigation title (Xcode target generated from `project.yml`) |
 
@@ -86,19 +92,21 @@ both a solution cap and a 2.5 s time limit.
 ## Tests
 
 ```sh
-swift test                 # engine and model, 9 tests
+swift test                 # engine, model and corpus, 14 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 3 UI tests
+  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 4 UI tests
 ```
 
-The nine unit tests cover the wrapper and the engine through it: unique-solution
-puzzles, clue preservation, the solution cap, the time limit, contradictory
-clues, malformed input, a completed grid being its own solution, conflict
-marking, and the 81-digit round trip.
+The fourteen unit tests cover the wrapper and the engine through it:
+unique-solution puzzles, clue preservation, the solution cap, the time limit,
+contradictory clues, malformed input, a completed grid being its own solution,
+conflict marking, the 81-digit round trip — plus corpus parsing, search, the
+bundled count and reading a file from disk.
 
 The iOS UI tests drive the real app in the simulator: the sample set loads from
-the resource bundle, a tap plus a pad digit writes into the right cell and
-*Solve* leaves no blanks, and *Clear* empties the grid.
+the resource bundle, a tap plus a pad digit writes the right cell and *Solve*
+leaves no blanks, *Clear* empties the grid, and the corpus browser opens and
+loads its first puzzle.
 
 ## Keyboard
 
@@ -116,10 +124,21 @@ On iPhone and iPad the number pad replaces the keyboard; the toolbar carries the
 sample menu, paste and clear. With a hardware keyboard attached, the Mac keys
 work there too, since the board is the same view.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on `macos-15`: `swift build -c release` and
+`swift test` for the package, then the iOS UI tests against whichever iPhone
+simulator the runner has. `main` is protected — it takes a pull request,
+requires both `package` and `ios` checks, and merges are squash merges.
+
 ## Acknowledgements
 
 - [Karl Hajal's DLX Sudoku solver](https://github.com/KarlHajal/DLX-Sudoku-Solver)
   (2017), the implementation the engine's lineage goes back to.
+- The bundled corpus is `r5M.txt` from
+  [Solve_Sudoku_with_DLX](https://github.com/56phil/Solve_Sudoku_with_DLX), whose
+  puzzles come from the magictour collection and the Sudoku Exchange puzzle
+  bank.
 - Dr Knuth's *Dancing Links* paper, and Jonathan Chu's explanation of turning a
   Sudoku grid into an exact cover problem — links in the [CLI
   project](https://github.com/56phil/Solve_Sudoku_with_DLX#acknowledgements).

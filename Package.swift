@@ -1,4 +1,4 @@
-// swift-tools-version: 6.1
+// swift-tools-version: 6.0
 import PackageDescription
 
 let package = Package(
@@ -21,7 +21,8 @@ let package = Package(
     .target(
       name: "SudokuDLXKit",
       dependencies: ["DLXCore"],
-      path: "Sources/SudokuDLXKit"
+      path: "Sources/SudokuDLXKit",
+      resources: [.process("Resources")]
     ),
     // The window content both apps share: the board, the model behind it and
     // the sample puzzles they load.

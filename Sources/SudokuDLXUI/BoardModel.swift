@@ -115,8 +115,13 @@ public final class BoardModel {
   }
 
   public func load(_ sample: Sample) {
-    grid = sample.puzzle
+    load(sample.puzzle)
     sampleName = sample.name
+  }
+
+  public func load(_ newGrid: Grid) {
+    grid = newGrid
+    sampleName = nil
     selected = nil
     resetSolutions()
   }

@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class SudokuDLXUITests: XCTestCase {
   private let platinumBlonde =
     "000000012000000003002300400001800005060070800000009000008500000900040500470006000"
@@ -44,6 +45,28 @@ final class SudokuDLXUITests: XCTestCase {
 
     XCTAssertTrue(app.staticTexts["Empty grid"].waitForExistence(timeout: 5))
     XCTAssertEqual(gridValue(in: app), String(repeating: "0", count: 81))
+  }
+
+  func testBundledCorpusLoadsAPuzzle() {
+    let app = XCUIApplication()
+    app.launch()
+    XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
+
+    app.buttons["Puzzles"].tap()
+    app.buttons["Browse bundled corpus"].tap()
+
+    let row = app.buttons["corpus-row-0"]
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+    let browser = XCTAttachment(screenshot: app.screenshot())
+    browser.name = "corpus-browser"
+    browser.lifetime = .keepAlways
+    add(browser)
+
+    row.tap()
+
+    XCTAssertEqual(
+      gridValue(in: app),
+      "000000000000472603030086000605000302014863075009000001502001000093600020067238040")
   }
 
   private func gridValue(in app: XCUIApplication) -> String {
