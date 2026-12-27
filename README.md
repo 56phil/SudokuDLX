@@ -14,22 +14,35 @@ SwiftUI.
 ## What it does
 
 - A 9×9 grid you type into on a Mac (click a cell, `1`–`9`, arrow keys,
-  `Delete` or `Space` to clear) and tap into on an iPhone or iPad (select a
-  cell, then use the number pad).
+  `Delete` or `Space` to clear; the board scales with the window) and tap into
+  on an iPhone or iPad (select a cell, then use the number pad). A new puzzle
+  lands on its first empty cell,
+  and its clues are locked: typing or erasing over a given does nothing, so
+  Check and Hint keep testing the puzzle you were handed. **Edit givens** in
+  the toolbar menu lifts that lock for correcting a mistyped or pasted puzzle —
+  a corrected clue stays a clue, and erasing one removes it from the puzzle.
 - **Solve** enumerates answers with the engine and reports how many exist:
   one, several, none, or "contradictory clues" when a value repeats in a row,
   column or box. The search runs off the main thread, so the board stays
   responsive and the control shows progress. The count is bounded by *Stop
   after* (1, 2, 10 or 1,000), so proving a puzzle is *not* unique costs one
-  extra answer rather than the whole enumeration.
-- Solutions are timed per solve and navigable with the chevrons.
-- A hand-solve clock ticks beside the status while the grid is unfinished, and
-  stops when the grid is complete.
+  extra answer rather than the whole enumeration. Your grid stays on screen;
+  **Solution** swaps in the answer, **Puzzle** swaps it back.
+- Each solve reports its **difficulty bucket and search size** in nodes beside
+  the status, and the answers are navigable with the chevrons.
+- A hand-solve clock ticks beside the status while the grid is unfinished. It
+  pauses when the app leaves the foreground and resumes from the saved time on
+  the next launch, so only the time you spent playing counts; on completion it
+  stops and the status reads *Solved in m:ss*; **Show timer** in the same menu
+  hides the clock and that final time, and the choice is remembered. Finishing
+  the grid yourself raises a **Solved** banner whose *Next puzzle* button draws
+  another one.
 - **Check** compares your entered digits with the puzzle's answer and tints the
   wrong ones orange; **Hint** fills the selected empty cell with one answer
   digit as an undoable entry.
-- **Pencil marks**: the Notes toggle (or `⇧` plus a digit on a Mac) turns 1–9
-  into candidate marks in the selected empty cell; Clear wipes a cell's marks.
+- **Pencil marks**: the *Notes* key beside *Erase* (or `⇧` plus a digit on a
+  Mac) turns 1–9 into candidate marks in the selected empty cell; Clear wipes a
+  cell's marks.
 - Digits are coloured by origin: **grey** for the puzzle's own clues, **black**
   (white in dark mode) for what you type, **blue** for what the solver filled
   in, and **red** the moment a digit repeats in its row, column or box. The
@@ -37,13 +50,16 @@ SwiftUI.
 - Undo steps back through every edit, cell by cell, and brings back a grid that
   *Clear* wiped; **Redo** replays what undo removed, until a new edit or a
   *Clear* ends that branch. `⌘Z` and `⇧⌘Z` on a Mac, two toolbar buttons on iOS;
-  loading a different puzzle starts a fresh history.
+  a puzzle is remembered on that stack when a new one replaces work you had
+  typed, so a mis-tap in the corpus list is recoverable.
 - Follows the system appearance, or takes **System / Light / Dark** from
   **View ▸ Appearance** on a Mac and from the toolbar menu on iOS; the choice is
   remembered.
 - VoiceOver reads the board cell by cell — row, column, digit, and whether it is
-  a clue, an entry or a solver digit — and double-tapping a cell selects it.
-  Digits also follow the system text size.
+  a clue, an entry or a solver digit — double-tapping a cell selects it, and
+  status changes (a solve, wrong digits, a finished grid) are announced. Digits
+  also follow the system text size; a haptic marks a new conflict and a
+  completed grid.
 - Opens on a **random puzzle from the corpus**, not a fixed one. The grid, your
   entries and the puzzle's name are saved as you go and restored on the next
   launch; **New puzzle** (`⌘N` on a Mac, the toolbar menu on iOS) draws another.
@@ -51,18 +67,20 @@ SwiftUI.
 - Ten bundled samples, including Platinum Blonde and AI Escargot.
 - A **puzzle corpus**: the 7,463-puzzle `r5M.txt` set ships with the app and
   opens in a searchable list — clue-pattern thumbnail, clue count, tap to load.
-  Any puzzle file can be opened the same way: 81-digit lines, `puzzle,solution`
-  lines, or a results file with `#` markers.
+  The list can be filtered to **unsolved**, **in progress** or **solved**
+  puzzles. Any puzzle file can be opened the same way: 81-digit lines,
+  `puzzle,solution` lines, or a results file with `#` markers.
 - Each corpus row also carries its history: **difficulty 1–3** from the number
   of search nodes the engine visits for the first solution (≤ 50 nodes easy,
   ≤ 400 difficult, above that very difficult — the cut-offs come from measuring
-  the shipped corpus), the date it was last **opened** and **solved**, and the
-  best **time to solve**. The list sorts by corpus order, difficulty, recently
+  the shipped corpus), the date it was last **opened** and **solved**, and its
+  **best** solve time. The list sorts by corpus order, difficulty, recently
   opened, recently solved or fastest solved; choosing difficulty rates the whole
-  corpus once (about a third of a second) and caches the node counts, so the
-  order is complete rather than limited to what you have played. On a Mac the
-  browser puts its search field and sort pop-up above the list; on iOS the sort
-  control sits in the sheet's toolbar and search is the standard search bar.
+  corpus once (about a third of a second) and caches the node counts, showing
+  how far the rating has got, so the order is complete rather than limited to
+  what you have played. On a Mac the browser puts its search field, filter and
+  sort pop-up above the list; on iOS the sort and filter controls sit in the
+  sheet's toolbar and search is the standard search bar.
 
 ## Build and run
 
@@ -133,12 +151,12 @@ stop a search that is already running.
 ## Tests
 
 ```sh
-swift test                 # engine, model, corpus, history and sorting, 43 tests
+swift test                 # engine, model, corpus, history and sorting, 53 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 19 UI tests
+  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 23 UI tests
 ```
 
-The forty-three unit tests cover the wrapper and the engine through it:
+The fifty-three unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
 cancellation, contradictory clues, malformed input, a completed grid being its
 own solution, the first-answer node count, conflict marking, the 81-digit round
@@ -147,17 +165,27 @@ bundled count and reading a file from disk. The model tests run against an
 injected defaults suite and cover undo across a Clear, Clear ending the redo
 branch, a new edit ending it too, session restore keeping typed digits out of
 the clue mask, pencil marks through undo and relaunch, check and hint, the
-solution-count text at different limits, and draws that skip the current puzzle
-and prefer never-opened ones.
+solution-count text at different limits, draws that skip the current puzzle
+and prefer never-opened ones, clues refusing typed and erased digits, the
+given editor correcting a clue in place and removing it on erase, the first
+empty cell being selected on load, the hand-solve clock pausing, surviving a
+relaunch and stopping on completion, the timer choice surviving a relaunch,
+solving leaving the grid on screen, an undo that brings back a replaced puzzle,
+Hint's need for an empty selected cell, and the solve report naming difficulty
+and search size instead of microseconds.
 
 The iOS UI tests drive the real app in the simulator: the sample menu loads a
 puzzle from the resource bundle, a new puzzle is drawn from the corpus and
 named after its index, a tap plus a pad digit writes the right cell and *Solve*
 leaves no blanks, *Clear* empties the grid, the corpus browser opens, loads its
-first puzzle and search narrows the list, undo steps back through two entries
+first puzzle, search narrows the list and the history filter empties the solved
+list, undo steps back through two entries
 and restores a cleared grid, the appearance can be forced to dark, every cell is
 its own accessibility element and activating one selects it, the hand-solve
-clock runs, a pencil mark shows on its cell, *Check* reports a wrong digit,
+clock runs, the givens editor corrects a clue only once unlocked, the timer can
+be hidden and shown again, finishing the last cell raises the completion banner
+and its *Next puzzle* draws another, a pencil mark shows on its cell, *Check*
+reports a wrong digit,
 *Hint* fills the selected cell, and a typed digit comes back after a relaunch, a
 solved puzzle shows its difficulty and solve date in the corpus row, and sorting
 by solve time pulls that puzzle to the top.
@@ -172,6 +200,7 @@ by solve time pulls that puzzle to the top.
 | Arrow keys | Move the selection |
 | `Escape` | Deselect |
 | `⌘↩` | Solve |
+| `⌘]`, `⌘[` | Next, previous solution |
 | `⌘Z` | Undo the last edit |
 | `⇧⌘Z` | Redo the undo |
 | `⌘B` | Open the corpus browser |

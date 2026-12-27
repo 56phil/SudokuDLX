@@ -1,6 +1,7 @@
 import SudokuDLXKit
 import SudokuDLXUI
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 /// iPhone and iPad layout: the board on top, a number pad under it, and the
@@ -10,6 +11,7 @@ struct RootView: View {
   @Bindable var model: BoardModel
   @State private var isImporting = false
   @AppStorage(AppearanceMode.storageKey) private var appearance: AppearanceMode = .system
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
     GeometryReader { proxy in
@@ -19,15 +21,24 @@ struct RootView: View {
           BoardView(model: model)
             .frame(width: boardSide, height: boardSide)
           statusRow
+          if model.isCompleteByHand {
+            CompletionBanner { model.loadRandomPuzzle() }
+          }
           if !model.solutions.isEmpty {
             solutionNavigation
           }
-          NumberPad(
-            enter: { model.enter($0) },
-            erase: { model.clearSelected() },
-            disabled: model.showsSolution)
-          analysisRow
-          solveButton
+          // While an answer is on screen there is nothing to type, so the pad,
+          // the checks and Solve give way to the solution controls.
+          if !model.showsSolution {
+            NumberPad(
+              enter: { model.enter($0) },
+              erase: { model.clearSelected() },
+              toggleNotes: { model.notesMode.toggle() },
+              notesMode: model.notesMode,
+              disabled: model.selected == nil)
+            analysisRow
+            solveButton
+          }
         }
         .padding(16)
         .frame(maxWidth: .infinity)
@@ -36,6 +47,19 @@ struct RootView: View {
     }
     .background(Color(uiColor: .systemGroupedBackground))
     .preferredAppearance(appearance)
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .active {
+        model.resumeHandTimer()
+      } else {
+        model.pauseHandTimer()
+      }
+    }
+    .onChange(of: model.statusText) { _, text in
+      guard UIAccessibility.isVoiceOverRunning else { return }
+      UIAccessibility.post(notification: .announcement, argument: text)
+    }
+    .sensoryFeedback(.success, trigger: model.isCompleteByHand) { _, completed in completed }
+    .sensoryFeedback(.warning, trigger: model.conflicts.count) { old, new in new > old }
     .navigationTitle(model.sampleName ?? "Sudoku DLX")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
@@ -44,7 +68,7 @@ struct RootView: View {
           Section("Puzzle") {
             Button("New puzzle") { model.loadRandomPuzzle() }
           }
-          Section("Samples") {
+          Menu("Samples") {
             ForEach(model.samples) { sample in
               Button(sample.name) { model.load(sample) }
             }
@@ -60,6 +84,14 @@ struct RootView: View {
               }
             }
             .pickerStyle(.inline)
+          }
+          Section("Options") {
+            Toggle(isOn: $model.editingGivens) {
+              Label("Edit givens", systemImage: "lock.open")
+            }
+            Toggle(isOn: $model.showsTimer) {
+              Label("Show timer", systemImage: "timer")
+            }
           }
         } label: {
           Label("Menu", systemImage: "square.grid.3x3")
@@ -113,16 +145,21 @@ struct RootView: View {
         .frame(width: 8, height: 8)
       Text(model.statusText)
         .font(.subheadline)
+      if model.editingGivens {
+        Text("Givens unlocked")
+          .font(.caption)
+          .foregroundStyle(.orange)
+      }
       Spacer()
       if model.isSolving || model.isChecking {
         ProgressView()
           .controlSize(.small)
       }
-      if let elapsed = model.elapsedText {
-        Text(elapsed)
+      if let detail = model.solveDetailText {
+        Text(detail)
           .font(.subheadline.monospacedDigit())
           .foregroundStyle(.secondary)
-      } else if model.isTiming {
+      } else if model.showsTimer && model.isTiming {
         TimelineView(.periodic(from: .now, by: 1)) { context in
           Text(model.handSolveText(at: context.date))
             .font(.subheadline.monospacedDigit())
@@ -143,11 +180,6 @@ struct RootView: View {
 
   private var analysisRow: some View {
     HStack(spacing: 8) {
-      Toggle(isOn: $model.notesMode) {
-        Label("Notes", systemImage: "pencil")
-      }
-      .toggleStyle(.button)
-
       Spacer()
 
       Button {
@@ -155,14 +187,15 @@ struct RootView: View {
       } label: {
         Label("Check", systemImage: "checkmark.circle")
       }
+      .disabled(!model.canCheck)
       Button {
         model.hint()
       } label: {
         Label("Hint", systemImage: "lightbulb")
       }
+      .disabled(!model.canHint)
     }
     .buttonStyle(.bordered)
-    .disabled(model.isSolving || model.isChecking)
   }
 
   private var solveButton: some View {
@@ -218,36 +251,55 @@ struct RootView: View {
   }
 }
 
-/// Digit entry for touch: 1–9 in a three-by-three grid and one erase key.
+/// Digit entry for touch: 1–9 in a three-by-three grid, with the notes mode
+/// toggle and erase beside it so a pencil mark is one tap away, not a trip to
+/// another row.
 private struct NumberPad: View {
   let enter: (UInt8) -> Void
   let erase: () -> Void
+  let toggleNotes: () -> Void
+  let notesMode: Bool
   let disabled: Bool
 
   private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
 
   var body: some View {
-    LazyVGrid(columns: columns, spacing: 8) {
-      ForEach(1...9, id: \.self) { value in
+    VStack(spacing: 8) {
+      LazyVGrid(columns: columns, spacing: 8) {
+        ForEach(1...9, id: \.self) { value in
+          Button {
+            enter(UInt8(value))
+          } label: {
+            Text(String(value))
+              .font(.title2)
+              .frame(maxWidth: .infinity, minHeight: 44)
+          }
+          .buttonStyle(.bordered)
+          .disabled(disabled)
+        }
+      }
+      HStack(spacing: 8) {
         Button {
-          enter(UInt8(value))
+          toggleNotes()
         } label: {
-          Text(String(value))
-            .font(.title2)
+          Label(
+            notesMode ? "Notes on" : "Notes",
+            systemImage: notesMode ? "pencil.circle.fill" : "pencil"
+          )
+          .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+        .tint(notesMode ? Color.accentColor : nil)
+
+        Button {
+          erase()
+        } label: {
+          Label("Erase", systemImage: "delete.left")
             .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.bordered)
         .disabled(disabled)
       }
-      Button {
-        erase()
-      } label: {
-        Label("Erase", systemImage: "delete.left")
-          .frame(maxWidth: .infinity, minHeight: 44)
-      }
-      .buttonStyle(.bordered)
-      .gridCellColumns(3)
-      .disabled(disabled)
     }
   }
 }

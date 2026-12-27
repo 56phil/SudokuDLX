@@ -212,6 +212,198 @@ final class BoardModelTests: XCTestCase {
     XCTAssertEqual(model.grid[0], 0)
   }
 
+  // MARK: Clues, selection and the clock
+
+  func testCluesCannotBeOverwrittenOrErased() throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    let grid = try puzzle()
+    model.load(grid)
+    let clue = 8
+    XCTAssertTrue(model.isClue(clue))
+    model.selected = clue
+
+    model.enter(5)
+    XCTAssertEqual(model.grid[clue], grid[clue], "typing over a clue must not change the puzzle")
+    XCTAssertTrue(model.isClue(clue), "the cell must stay a clue")
+
+    model.clearSelected()
+    XCTAssertEqual(model.grid[clue], grid[clue], "erasing a clue must not change the puzzle")
+    XCTAssertFalse(model.canUndo, "a rejected edit must not reach the undo timeline")
+  }
+
+  func testTheGivenEditorCorrectsAndRemovesGivens() throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    let grid = try puzzle()
+    model.load(grid)
+    let clue = 8
+    model.selected = clue
+    model.editingGivens = true
+
+    model.enter(3)
+    XCTAssertEqual(model.grid[clue], 3, "the given editor should correct a clue")
+    XCTAssertTrue(model.isClue(clue), "a corrected given stays part of the puzzle")
+
+    model.undo()
+    XCTAssertEqual(model.grid[clue], grid[clue])
+    XCTAssertTrue(model.isClue(clue), "undo must restore the given")
+
+    model.clearSelected()
+    XCTAssertEqual(model.grid[clue], 0, "erasing a given removes it from the puzzle")
+    XCTAssertFalse(model.isClue(clue))
+  }
+
+  func testTimerVisibilityIsRemembered() {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let first = makeModel(defaults)
+    XCTAssertTrue(first.showsTimer, "the timer is shown by default")
+    first.showsTimer = false
+
+    let second = makeModel(defaults)
+    XCTAssertFalse(second.showsTimer, "the choice should survive a relaunch")
+  }
+
+  func testLoadSelectsTheFirstEmptyCell() throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+
+    model.load(try puzzle())
+    XCTAssertEqual(model.selected, 0, "the pad needs a target as soon as a puzzle loads")
+  }
+
+  func testHandSolveClockPausesAndSurvivesARelaunch() throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let first = makeModel(defaults)
+    first.load(try puzzle())
+
+    first.pauseHandTimer()
+    XCTAssertFalse(first.isTiming, "a paused clock is not running")
+    let banked = first.handSolveTime()
+
+    let second = makeModel(defaults)
+    XCTAssertTrue(second.isTiming, "a restored puzzle should resume its clock")
+    XCTAssertGreaterThanOrEqual(
+      second.handSolveTime(), banked, "the clock must not restart at zero")
+    XCTAssertLessThan(second.handSolveTime(), banked + 1)
+  }
+
+  func testCompletingByHandStopsTheClock() throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let grid = try puzzle()
+    let solution = try XCTUnwrap(Solver.solve(grid, maxSolutions: 1).solutions.first)
+    let blank = 40
+    var almost = solution
+    almost[blank] = 0
+
+    let model = makeModel(defaults)
+    model.load(almost)
+    XCTAssertEqual(model.selected, blank)
+
+    model.enter(solution[blank])
+    XCTAssertTrue(model.grid.isSolved)
+    XCTAssertFalse(model.isTiming, "the clock should stop when the grid is complete")
+    XCTAssertNotNil(model.handSolveSeconds)
+    XCTAssertTrue(model.isCompleteByHand, "finishing the grid should offer the next one")
+    XCTAssertTrue(model.statusText.hasPrefix("Solved in "), model.statusText)
+
+    model.showsTimer = false
+    XCTAssertEqual(model.statusText, "Solved", "a hidden timer should not leak the time")
+  }
+
+  // MARK: Solving flow
+
+  func testSolvingLeavesTheGridOnScreen() async throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    model.load(try puzzle())
+    model.selected = 0
+    model.enter(8)
+
+    model.solve()
+    for _ in 0..<500 where model.isSolving {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+
+    XCTAssertFalse(model.isSolving)
+    XCTAssertEqual(model.status, .solved)
+    XCTAssertEqual(model.solutions.count, 1)
+    XCTAssertFalse(model.showsSolution, "the answer should wait for the Solution button")
+    XCTAssertEqual(model.grid[0], 8, "the user's grid must stay on screen")
+  }
+
+  func testLoadingAPuzzleCanBeUndone() throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    let first = try puzzle()
+    let second = try XCTUnwrap(
+      Grid(
+        digits: "530070000600195000098000060800060003400803001700020006060000280000419005000080079")
+    )
+
+    model.load(first)
+    model.selected = 0
+    model.enter(5)
+    model.load(second)
+    XCTAssertEqual(model.grid, second)
+
+    model.undo()
+    XCTAssertEqual(model.grid[0], 5, "undo should bring back the replaced puzzle with its digit")
+    XCTAssertEqual(model.puzzleDigits, first.digits, "with its identity")
+    XCTAssertTrue(model.canRedo)
+
+    model.redo()
+    XCTAssertEqual(model.grid, second)
+  }
+
+  func testHintNeedsAnEmptySelectedCell() throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    model.load(try puzzle())
+
+    model.selected = nil
+    XCTAssertFalse(model.canHint)
+    model.selected = 0
+    XCTAssertTrue(model.canHint, "the first cell is empty")
+    model.selected = 8
+    XCTAssertFalse(model.canHint, "a clue is not a target")
+
+    model.solutions = [model.grid]
+    model.showsSolution = true
+    XCTAssertFalse(model.canHint)
+    XCTAssertFalse(model.canCheck, "checking behind an answer is confusing")
+  }
+
+  func testSolveReportsDifficultyAndSearchSize() async throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    model.load(try puzzle())
+
+    model.solve()
+    for _ in 0..<500 where model.isSolving {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+
+    let nodes = try XCTUnwrap(model.solutionNodes)
+    XCTAssertEqual(
+      model.solveDetailText, "\(Difficulty(iterations: nodes).title) · \(nodes) nodes",
+      "the status should name difficulty and search size, not microseconds")
+
+    model.selected = 0
+    model.enter(8)
+    XCTAssertNil(model.solveDetailText, "editing the grid should clear the last report")
+  }
+
   // MARK: Drawing
 
   func testRandomDrawAvoidsTheCurrentPuzzleAndPrefersUnplayed() throws {

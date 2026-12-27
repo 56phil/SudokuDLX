@@ -1,3 +1,4 @@
+import AppKit
 import SudokuDLXKit
 import SudokuDLXUI
 import SwiftUI
@@ -6,24 +7,43 @@ import UniformTypeIdentifiers
 struct ContentView: View {
   @Bindable var model: BoardModel
   @State private var isImporting = false
-
-  private let boardSide: CGFloat = 520
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
-    HStack(spacing: 0) {
-      VStack(spacing: 16) {
-        BoardView(model: model)
-          .frame(width: boardSide, height: boardSide)
-        statusRow
-          .frame(width: boardSide)
-      }
-      .padding(24)
+    GeometryReader { proxy in
+      // The panel plus both paddings and the divider: whatever is left is the
+      // board's share of the window, capped by the height it has to fit in.
+      let panelWidth: CGFloat = 260
+      let side = max(
+        360,
+        min(
+          proxy.size.width - panelWidth - 97,
+          proxy.size.height - (model.isCompleteByHand ? 230 : 140)))
 
-      Divider()
-
-      controls
-        .frame(width: 260)
+      HStack(spacing: 0) {
+        VStack(spacing: 16) {
+          BoardView(model: model)
+            .frame(width: side, height: side)
+          statusRow
+            .frame(width: side)
+          if model.isCompleteByHand {
+            CompletionBanner { model.loadRandomPuzzle() }
+              .frame(width: side)
+          }
+          Text("Click a cell, then type 1–9. ⇧digit marks a candidate.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .frame(width: side)
+        }
         .padding(24)
+
+        Divider()
+
+        controls
+          .frame(width: panelWidth)
+          .padding(24)
+      }
     }
     .fileImporter(
       isPresented: $isImporting,
@@ -39,6 +59,28 @@ struct ContentView: View {
         model.load(grid)
       }
     }
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .active {
+        model.resumeHandTimer()
+      } else {
+        model.pauseHandTimer()
+      }
+    }
+    .onChange(of: model.statusText) { _, text in
+      announce(text)
+    }
+  }
+
+  /// VoiceOver should hear a solve or a wrong-digit count without having to go
+  /// looking for the status line.
+  private func announce(_ text: String) {
+    NSAccessibility.post(
+      element: NSApp as Any,
+      notification: .announcementRequested,
+      userInfo: [
+        .announcement: text,
+        .priority: NSAccessibilityPriorityLevel.high.rawValue,
+      ])
   }
 
   private var statusRow: some View {
@@ -49,16 +91,21 @@ struct ContentView: View {
       Text(model.statusText)
         .font(.callout)
         .foregroundStyle(.primary)
+      if model.editingGivens {
+        Text("Givens unlocked")
+          .font(.caption)
+          .foregroundStyle(.orange)
+      }
       Spacer()
       if model.isSolving || model.isChecking {
         ProgressView()
           .controlSize(.small)
       }
-      if let elapsed = model.elapsedText {
-        Text(elapsed)
+      if let detail = model.solveDetailText {
+        Text(detail)
           .font(.callout.monospacedDigit())
           .foregroundStyle(.secondary)
-      } else if model.isTiming {
+      } else if model.showsTimer && model.isTiming {
         TimelineView(.periodic(from: .now, by: 1)) { context in
           Text(model.handSolveText(at: context.date))
             .font(.callout.monospacedDigit())
@@ -113,18 +160,27 @@ struct ContentView: View {
           Label("Check", systemImage: "checkmark.circle")
             .frame(maxWidth: .infinity)
         }
+        .disabled(!model.canCheck)
         Button {
           model.hint()
         } label: {
           Label("Hint", systemImage: "lightbulb")
             .frame(maxWidth: .infinity)
         }
+        .disabled(!model.canHint)
       }
       .buttonStyle(.bordered)
-      .disabled(model.isSolving || model.isChecking)
 
       Toggle(isOn: $model.notesMode) {
         Label("Pencil marks (⇧digit)", systemImage: "pencil")
+      }
+
+      Toggle(isOn: $model.editingGivens) {
+        Label("Edit givens", systemImage: "lock.open")
+      }
+
+      Toggle(isOn: $model.showsTimer) {
+        Label("Show timer", systemImage: "timer")
       }
 
       if !model.solutions.isEmpty {
