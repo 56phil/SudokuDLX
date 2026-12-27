@@ -9,27 +9,27 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# macos-14 rather than macos-15: the arm64 macOS 15 pool left both jobs queued
-# for the whole acquisition window and then cancelled them — "not acquired by
-# Runner of type hosted" — twice in a row. The Intel macOS 14 image still
-# carries Xcode 16, which the Swift 6 package and the iOS 17 target need.
+# macos-15 is the arm64 image this account is provisioned for; macos-14 resolves
+# to a configuration it rejects ("macos-14-arm64-us-default is not supported").
+# Queue times are long and a job can be cancelled outright when no runner is
+# acquired, so a failed acquisition is worth a re-run before it is worth a code
+# change.
 jobs:
   # The package: engine, model and shared UI, plus the macOS app it builds.
   package:
     name: package
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
       - name: Select Xcode
         run: |
-          chosen=$(ls /Applications | grep -E '^Xcode_(16|26)' | sort -V | tail -1)
+          chosen=$(ls /Applications | grep -E '^Xcode_(26|16)' | sort -V | tail -1)
           if [ -n "$chosen" ]; then
             echo "Selecting /Applications/$chosen"
             sudo xcode-select -s "/Applications/$chosen"
           fi
           xcodebuild -version
-      - name: Toolchain
-        run: swift --version
+          swift --version
       - name: Build
         run: swift build -c release
       - name: Test
@@ -38,12 +38,12 @@ jobs:
   # The iOS app, driven the way a user drives it: the UI tests in a simulator.
   ios:
     name: ios
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
       - name: Select Xcode
         run: |
-          chosen=$(ls /Applications | grep -E '^Xcode_(16|26)' | sort -V | tail -1)
+          chosen=$(ls /Applications | grep -E '^Xcode_(26|16)' | sort -V | tail -1)
           if [ -n "$chosen" ]; then
             echo "Selecting /Applications/$chosen"
             sudo xcode-select -s "/Applications/$chosen"
