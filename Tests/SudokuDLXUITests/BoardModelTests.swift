@@ -267,6 +267,19 @@ final class BoardModelTests: XCTestCase {
     XCTAssertFalse(second.showsTimer, "the choice should survive a relaunch")
   }
 
+  func testSessionRestoresTheSampleName() throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    let sample = try XCTUnwrap(model.samples.first)
+    model.load(sample)
+
+    let restored = makeModel(defaults)
+    XCTAssertEqual(
+      restored.sampleName, sample.name,
+      "a relaunch should keep the sample's name instead of calling it untitled")
+  }
+
   func testLoadSelectsTheFirstEmptyCell() throws {
     let (defaults, name) = makeDefaults()
     defer { defaults.removePersistentDomain(forName: name) }
