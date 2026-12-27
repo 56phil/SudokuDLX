@@ -8,7 +8,6 @@ import UniformTypeIdentifiers
 /// build relies on needs a hardware keyboard, so the pad is the primary input.
 struct RootView: View {
   @Bindable var model: BoardModel
-  @State private var corpus: Corpus?
   @State private var isImporting = false
   @AppStorage(AppearanceMode.storageKey) private var appearance: AppearanceMode = .system
 
@@ -50,7 +49,7 @@ struct RootView: View {
             }
           }
           Section("Puzzle files") {
-            Button("Browse bundled corpus") { corpus = CorpusLibrary.bundled() }
+            Button("Browse bundled corpus") { model.openBundledCorpus() }
             Button("Open a puzzles file…") { isImporting = true }
           }
           Section("Appearance") {
@@ -73,6 +72,12 @@ struct RootView: View {
         }
         .disabled(!model.canUndo)
         Button {
+          model.redo()
+        } label: {
+          Label("Redo", systemImage: "arrow.uturn.forward")
+        }
+        .disabled(!model.canRedo)
+        Button {
           model.pastePuzzle()
         } label: {
           Label("Paste", systemImage: "doc.on.clipboard")
@@ -90,10 +95,10 @@ struct RootView: View {
       allowsMultipleSelection: false
     ) { result in
       if case .success(let urls) = result, let url = urls.first {
-        corpus = CorpusLibrary.load(contentsOf: url)
+        model.browserCorpus = CorpusLibrary.load(contentsOf: url)
       }
     }
-    .sheet(item: $corpus) { corpus in
+    .sheet(item: $model.browserCorpus) { corpus in
       CorpusBrowserView(corpus: corpus, history: model.history) { grid in
         model.load(grid)
       }

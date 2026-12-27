@@ -133,7 +133,9 @@ public struct CorpusBrowserView: View {
         if sort == .difficulty { await rateEverything() }
       }
     }
-    .frame(minWidth: 360, minHeight: 460)
+    // Wide enough for the search field, the sort pop-up and the reverse toggle on
+    // one line: at 360 the toggle was pushed past the sheet's edge.
+    .frame(minWidth: 560, minHeight: 460)
   }
 
   /// A search field and a sort control, always visible: `.searchable` has no
@@ -142,7 +144,7 @@ public struct CorpusBrowserView: View {
     HStack(spacing: 10) {
       TextField("Digits in the puzzle", text: $query)
         .textFieldStyle(.roundedBorder)
-        .frame(maxWidth: 260)
+        .frame(minWidth: 140, maxWidth: 260)
       Spacer()
       Picker("Sort by", selection: $sort) {
         ForEach(CorpusSort.allCases) { order in
@@ -151,13 +153,15 @@ public struct CorpusBrowserView: View {
       }
       .labelsHidden()
       .pickerStyle(.menu)
-      .frame(width: 180)
+      .frame(width: 160)
+      .fixedSize()
       .accessibilityIdentifier("corpus-sort")
 
       Toggle(isOn: $reverseOrder) {
         Label("Reverse", systemImage: "arrow.up.arrow.down")
       }
       .toggleStyle(.button)
+      .fixedSize()
       .accessibilityIdentifier("corpus-reverse")
       .help("Reverse the order")
     }

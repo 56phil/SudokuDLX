@@ -23,8 +23,13 @@ struct SudokuDLXApp: App {
         Button("Undo") { model.undo() }
           .keyboardShortcut("z", modifiers: .command)
           .disabled(!model.canUndo)
+        Button("Redo") { model.redo() }
+          .keyboardShortcut("z", modifiers: [.command, .shift])
+          .disabled(!model.canRedo)
       }
       CommandGroup(after: .sidebar) {
+        Button("Browse Corpus…") { model.openBundledCorpus() }
+          .keyboardShortcut("b", modifiers: .command)
         Divider()
         Picker("Appearance", selection: $appearance) {
           ForEach(AppearanceMode.allCases) { mode in

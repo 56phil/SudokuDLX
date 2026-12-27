@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
   @Bindable var model: BoardModel
-  @State private var corpus: Corpus?
   @State private var isImporting = false
 
   private let boardSide: CGFloat = 520
@@ -32,10 +31,10 @@ struct ContentView: View {
       allowsMultipleSelection: false
     ) { result in
       if case .success(let urls) = result, let url = urls.first {
-        corpus = CorpusLibrary.load(contentsOf: url)
+        model.browserCorpus = CorpusLibrary.load(contentsOf: url)
       }
     }
-    .sheet(item: $corpus) { corpus in
+    .sheet(item: $model.browserCorpus) { corpus in
       CorpusBrowserView(corpus: corpus, history: model.history) { grid in
         model.load(grid)
       }
@@ -145,7 +144,7 @@ struct ContentView: View {
           .font(.caption)
           .foregroundStyle(.secondary)
         Button {
-          corpus = CorpusLibrary.bundled()
+          model.openBundledCorpus()
         } label: {
           Label("Browse bundled corpus", systemImage: "list.bullet.rectangle")
             .frame(maxWidth: .infinity)
