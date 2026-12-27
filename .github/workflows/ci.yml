@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The package: engine, model and shared UI, plus the macOS app it builds.
+  package:
+    name: package
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: swift --version
+      - name: Build
+        run: swift build -c release
+      - name: Test
+        run: swift test
+
+  # The iOS app, driven the way a user drives it: three UI tests in a simulator.
+  ios:
+    name: ios
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick an available iPhone simulator
+        id: device
+        run: |
+          name=$(xcrun simctl list devices available |
+            grep -Eo 'iPhone [0-9]+( Pro Max| Pro| Plus| mini)?' | head -1)
+          if [ -z "$name" ]; then
+            echo "no iPhone simulator found" >&2
+            xcrun simctl list devices available >&2
+            exit 1
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Using $name"
+      - name: Build and run UI tests
+        run: |
+          xcodebuild -project SudokuDLXiOS.xcodeproj \
+            -scheme SudokuDLXiOS \
+            -destination "platform=iOS Simulator,name=${{ steps.device.outputs.name }}" \
+            -derivedDataPath .build/ios \
+            CODE_SIGNING_ALLOWED=NO \
+            test

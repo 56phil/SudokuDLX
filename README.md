@@ -1,5 +1,7 @@
 # Sudoku DLX
 
+[![ci](https://github.com/56phil/SudokuDLX/actions/workflows/ci.yml/badge.svg)](https://github.com/56phil/SudokuDLX/actions/workflows/ci.yml)
+
 A native macOS and iOS Sudoku app that solves puzzles with Knuth's Algorithm X
 over a dancing-links matrix — the same C++ exact-cover engine as
 [Solve_Sudoku_with_DLX](https://github.com/56phil/Solve_Sudoku_with_DLX), behind
@@ -115,6 +117,13 @@ the resource bundle, a tap plus a pad digit writes into the right cell and
 On iPhone and iPad the number pad replaces the keyboard; the toolbar carries the
 sample menu, paste and clear. With a hardware keyboard attached, the Mac keys
 work there too, since the board is the same view.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on `macos-15`: `swift build -c release` and
+`swift test` for the package, then the iOS UI tests against whichever iPhone
+simulator the runner has. `main` is protected — it takes a pull request,
+requires both `package` and `ios` checks, and merges are squash merges.
 
 ## Acknowledgements
 
