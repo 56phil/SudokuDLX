@@ -69,6 +69,26 @@ final class SudokuDLXUITests: XCTestCase {
       "000000000000472603030086000605000302014863075009000001502001000093600020067238040")
   }
 
+  func testCorpusSearchNarrowsTheList() {
+    let app = XCUIApplication()
+    app.launch()
+    XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
+
+    app.buttons["Puzzles"].tap()
+    app.buttons["Browse bundled corpus"].tap()
+    XCTAssertTrue(app.buttons["corpus-row-0"].waitForExistence(timeout: 10))
+
+    let field = app.searchFields.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 5), "no search field on the browser")
+    field.tap()
+    field.typeText(
+      "000000000000472603030086000605000302014863075009000001502001000093600020067238040")
+
+    XCTAssertTrue(app.staticTexts["1 of 7463 matching"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["corpus-row-0"].exists)
+    XCTAssertFalse(app.buttons["corpus-row-1"].exists)
+  }
+
   private func gridValue(in app: XCUIApplication) -> String {
     app.descendants(matching: .any)["Sudoku grid"].value as? String ?? ""
   }

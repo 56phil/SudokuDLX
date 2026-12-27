@@ -126,10 +126,12 @@ work there too, since the board is the same view.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on `macos-15`: `swift build -c release` and
+`.github/workflows/ci.yml` runs one macOS job: `swift build -c release` and
 `swift test` for the package, then the iOS UI tests against whichever iPhone
-simulator the runner has. `main` is protected — it takes a pull request,
-requires both `package` and `ios` checks, and merges are squash merges.
+simulator the runner has. It is one job because the arm64 runner pool here
+cancels jobs that never acquire a runner, and a second job only doubles the
+chance of losing the run. `main` is protected — it takes a pull request,
+requires the `macos` check, and merges are squash merges.
 
 ## Acknowledgements
 

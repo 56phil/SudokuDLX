@@ -37,6 +37,23 @@ final class CorpusTests: XCTestCase {
     XCTAssertEqual(corpus.indices(matching: "777"), [])
   }
 
+  func testSearchAcceptsDotsBlanksAndPastedPairs() throws {
+    let text = """
+      \(platinumBlonde)
+      534678912672195348198342567859761423426853791713924856961537284287419635345286179
+      """
+    let corpus = try XCTUnwrap(Corpus(name: "test", text: text))
+
+    // Dots and spaces stand for the same blanks the file writes as zeros.
+    XCTAssertEqual(corpus.indices(matching: "…12"), [])
+    XCTAssertEqual(corpus.indices(matching: ".......12"), [0])
+    XCTAssertEqual(corpus.indices(matching: "  000  000  012 "), [0])
+    // Pasting a puzzle,solution line searches its puzzle half.
+    XCTAssertEqual(corpus.indices(matching: "\(platinumBlonde),\(platinumBlonde)"), [0])
+    // A name matches nothing instead of quietly matching everything.
+    XCTAssertEqual(corpus.indices(matching: "platinum"), [])
+  }
+
   func testBundledCorpusIsShippedAndParses() throws {
     let corpus = try XCTUnwrap(CorpusLibrary.bundled())
     XCTAssertEqual(corpus.count, 7463)

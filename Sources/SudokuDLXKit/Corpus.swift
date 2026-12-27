@@ -39,12 +39,30 @@ public struct Corpus: Identifiable, Sendable {
 
   public var count: Int { puzzles.count }
 
-  /// Indices whose digits contain `query`, in file order. A query with no
-  /// digits matches everything; digits are compared literally, so searching
-  /// `000000012` finds the puzzles with that opening row.
+  /// Indices whose digits contain `query`, in file order.
+  ///
+  /// Sudoku is written with `0` or `.` for a blank, so both fold to `0` before
+  /// comparing, and a pasted `puzzle,solution` line is searched on its puzzle
+  /// half only. Whitespace is ignored. An empty query matches everything; a
+  /// query holding anything but digits and blanks — a puzzle name, say —
+  /// matches nothing rather than silently returning the whole corpus.
   public func indices(matching query: String) -> [Int] {
-    let needle = query.filter { $0.isNumber || $0 == "." }
-    guard !needle.isEmpty else { return Array(puzzles.indices) }
+    let firstField = query.split(separator: ",").first.map(String.init) ?? query
+    let compact = firstField.filter { !$0.isWhitespace }
+    guard !compact.isEmpty else { return Array(puzzles.indices) }
+
+    var needle = ""
+    needle.reserveCapacity(compact.count)
+    for character in compact {
+      switch character {
+      case "0", ".":
+        needle.append("0")
+      case "1"..."9":
+        needle.append(character)
+      default:
+        return []
+      }
+    }
     return digits.indices.filter { digits[$0].contains(needle) }
   }
 }
