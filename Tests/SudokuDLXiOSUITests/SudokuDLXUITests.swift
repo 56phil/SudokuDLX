@@ -52,7 +52,7 @@ final class SudokuDLXUITests: XCTestCase {
     app.launch()
     XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
 
-    app.buttons["Puzzles"].tap()
+    app.buttons["Menu"].tap()
     app.buttons["Browse bundled corpus"].tap()
 
     let row = app.buttons["corpus-row-0"]
@@ -74,7 +74,7 @@ final class SudokuDLXUITests: XCTestCase {
     app.launch()
     XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
 
-    app.buttons["Puzzles"].tap()
+    app.buttons["Menu"].tap()
     app.buttons["Browse bundled corpus"].tap()
     XCTAssertTrue(app.buttons["corpus-row-0"].waitForExistence(timeout: 10))
 
@@ -118,6 +118,23 @@ final class SudokuDLXUITests: XCTestCase {
 
     app.buttons["Undo"].tap()
     XCTAssertEqual(gridValue(in: app), platinumBlonde, "undo should restore the cleared puzzle")
+  }
+
+  func testAppearanceCanBeForcedToDark() {
+    let app = XCUIApplication()
+    app.launch()
+    XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
+
+    app.buttons["Menu"].tap()
+    app.buttons["Dark"].tap()
+
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = "dark-mode"
+    shot.lifetime = .keepAlways
+    add(shot)
+
+    XCTAssertTrue(
+      app.descendants(matching: .any)["Sudoku grid"].exists, "the grid should survive the switch")
   }
 
   private func gridValue(in app: XCUIApplication) -> String {

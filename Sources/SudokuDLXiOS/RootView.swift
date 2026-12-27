@@ -10,6 +10,7 @@ struct RootView: View {
   @Bindable var model: BoardModel
   @State private var corpus: Corpus?
   @State private var isImporting = false
+  @AppStorage(AppearanceMode.storageKey) private var appearance: AppearanceMode = .system
 
   var body: some View {
     GeometryReader { proxy in
@@ -34,6 +35,7 @@ struct RootView: View {
       .scrollBounceBehavior(.basedOnSize)
     }
     .background(Color(uiColor: .systemGroupedBackground))
+    .preferredAppearance(appearance)
     .navigationTitle(model.sampleName ?? "Sudoku DLX")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
@@ -48,8 +50,16 @@ struct RootView: View {
             Button("Browse bundled corpus") { corpus = CorpusLibrary.bundled() }
             Button("Open a puzzles file…") { isImporting = true }
           }
+          Section("Appearance") {
+            Picker("Appearance", selection: $appearance) {
+              ForEach(AppearanceMode.allCases) { mode in
+                Label(mode.title, systemImage: mode.symbolName).tag(mode)
+              }
+            }
+            .pickerStyle(.inline)
+          }
         } label: {
-          Label("Puzzles", systemImage: "square.grid.3x3")
+          Label("Menu", systemImage: "square.grid.3x3")
         }
       }
       ToolbarItemGroup(placement: .topBarTrailing) {

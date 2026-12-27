@@ -4,10 +4,12 @@ import SwiftUI
 @main
 struct SudokuDLXApp: App {
   @State private var model = BoardModel()
+  @AppStorage(AppearanceMode.storageKey) private var appearance: AppearanceMode = .system
 
   var body: some Scene {
     WindowGroup("Sudoku DLX") {
       ContentView(model: model)
+        .preferredAppearance(appearance)
         .frame(minWidth: 880, minHeight: 640)
     }
     .windowResizability(.contentMinSize)
@@ -20,6 +22,15 @@ struct SudokuDLXApp: App {
         Button("Undo") { model.undo() }
           .keyboardShortcut("z", modifiers: .command)
           .disabled(!model.canUndo)
+      }
+      CommandGroup(after: .sidebar) {
+        Divider()
+        Picker("Appearance", selection: $appearance) {
+          ForEach(AppearanceMode.allCases) { mode in
+            Text(mode.title).tag(mode)
+          }
+        }
+        .pickerStyle(.inline)
       }
       CommandMenu("Solver") {
         Button("Solve") { model.solve() }
