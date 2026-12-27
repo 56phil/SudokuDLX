@@ -26,6 +26,7 @@ struct RootView: View {
             enter: { model.enter($0) },
             erase: { model.clearSelected() },
             disabled: model.showsSolution)
+          analysisRow
           solveButton
         }
         .padding(16)
@@ -113,10 +114,20 @@ struct RootView: View {
       Text(model.statusText)
         .font(.subheadline)
       Spacer()
+      if model.isSolving || model.isChecking {
+        ProgressView()
+          .controlSize(.small)
+      }
       if let elapsed = model.elapsedText {
         Text(elapsed)
           .font(.subheadline.monospacedDigit())
           .foregroundStyle(.secondary)
+      } else if model.isTiming {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+          Text(model.handSolveText(at: context.date))
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(.secondary)
+        }
       }
     }
   }
@@ -130,15 +141,46 @@ struct RootView: View {
     }
   }
 
+  private var analysisRow: some View {
+    HStack(spacing: 8) {
+      Toggle(isOn: $model.notesMode) {
+        Label("Notes", systemImage: "pencil")
+      }
+      .toggleStyle(.button)
+
+      Spacer()
+
+      Button {
+        model.checkDigits()
+      } label: {
+        Label("Check", systemImage: "checkmark.circle")
+      }
+      Button {
+        model.hint()
+      } label: {
+        Label("Hint", systemImage: "lightbulb")
+      }
+    }
+    .buttonStyle(.bordered)
+    .disabled(model.isSolving || model.isChecking)
+  }
+
   private var solveButton: some View {
     Button {
       model.solve()
     } label: {
-      Label("Solve", systemImage: "play.fill")
-        .font(.headline)
-        .frame(maxWidth: .infinity, minHeight: 44)
+      Group {
+        if model.isSolving {
+          ProgressView()
+        } else {
+          Label("Solve", systemImage: "play.fill")
+        }
+      }
+      .font(.headline)
+      .frame(maxWidth: .infinity, minHeight: 44)
     }
     .buttonStyle(.borderedProminent)
+    .disabled(model.isSolving)
   }
 
   private var solutionNavigation: some View {

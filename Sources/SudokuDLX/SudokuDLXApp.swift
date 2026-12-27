@@ -41,6 +41,8 @@ struct SudokuDLXApp: App {
       CommandMenu("Solver") {
         Button("Solve") { model.solve() }
           .keyboardShortcut(.return, modifiers: .command)
+        Button("Check Digits") { model.checkDigits() }
+        Button("Hint") { model.hint() }
         Divider()
         Button("Copy Grid") { model.copyPuzzle() }
           .keyboardShortcut("c", modifiers: [.command, .shift])

@@ -108,6 +108,26 @@ const std::vector<std::vector<int>> &placementRows() {
 int placementCell(int index) { return index / kSize; }
 int placementValue(int index) { return index % kSize + 1; }
 
+// A dancing-links matrix with the 729 placement rows already inserted. The
+// rows never change, so one of these is built per thread and reused: a solve
+// only fixes the clues, searches, and releases them again. Thread-local rather
+// than shared because solves run on the concurrency pool, sometimes with the
+// corpus browser rating puzzles at the same time.
+struct SolverCache {
+  dlx::Solver solver{kColCount};
+
+  SolverCache() {
+    for (const std::vector<int> &columns : placementRows()) {
+      solver.addRowBorrowed(columns);
+    }
+  }
+};
+
+dlx::Solver &solverForThread() {
+  thread_local SolverCache cache;
+  return cache.solver;
+}
+
 } // namespace
 
 bool parsePuzzle(const std::string &rawPuzzle, Grid grid) {
@@ -165,7 +185,7 @@ bool cluesAreConsistent(const Grid grid) {
 }
 
 SolveReport solve(const std::string &rawPuzzle, std::size_t maxSolutions,
-                  int timeLimitMs) {
+                  int timeLimitMs, const std::atomic<bool> *cancel) {
   SolveReport report;
   Grid grid = {};
   if (!parsePuzzle(rawPuzzle, grid)) {
@@ -176,10 +196,8 @@ SolveReport solve(const std::string &rawPuzzle, std::size_t maxSolutions,
     return report;
   }
 
-  dlx::Solver solver(kColCount);
-  for (const std::vector<int> &columns : placementRows()) {
-    solver.addRowBorrowed(columns);
-  }
+  dlx::Solver &solver = solverForThread();
+  solver.reset();
   for (int row = 0; row < kSize; ++row) {
     for (int column = 0; column < kSize; ++column) {
       const int value = grid[row][column];
@@ -195,10 +213,12 @@ SolveReport solve(const std::string &rawPuzzle, std::size_t maxSolutions,
           : dlx::Solver::Clock::now() + std::chrono::milliseconds(timeLimitMs);
 
   const std::vector<std::vector<int>> covers =
-      solver.solve(maxSolutions, deadline);
+      solver.solve(maxSolutions, deadline, cancel);
 
   report.timedOut = solver.timedOut();
+  report.cancelled = solver.cancelled();
   report.iterations = solver.nodes();
+  report.firstSolutionNodes = solver.firstSolutionNodes();
   report.solutions.reserve(covers.size());
   for (const std::vector<int> &cover : covers) {
     Grid solved = {};
