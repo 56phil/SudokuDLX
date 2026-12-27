@@ -76,6 +76,23 @@ final class CorpusSortTests: XCTestCase {
     XCTAssertEqual(matched, [2])
   }
 
+  func testReversingFlipsEveryOrder() throws {
+    let corpus = makeCorpus()
+    let history = try makeHistory()
+
+    XCTAssertEqual(
+      corpus.indices(matching: "", sortedBy: .corpus, history: history, reversed: true),
+      [2, 1, 0])
+    XCTAssertEqual(
+      corpus.indices(
+        matching: "", sortedBy: .difficulty, history: history, iterations: [2: 5_000],
+        reversed: true),
+      [2, 0, 1], "the difficult-first order is the mirror of easy-first")
+    XCTAssertEqual(
+      corpus.indices(matching: "", sortedBy: .fastestSolved, history: history, reversed: true),
+      [2, 1, 0], "slowest first")
+  }
+
   func testBulkIterationCacheWritesOnce() throws {
     let defaults = try XCTUnwrap(UserDefaults(suiteName: "sort-tests"))
     defaults.removePersistentDomain(forName: "sort-tests")
