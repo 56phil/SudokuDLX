@@ -27,6 +27,9 @@ SwiftUI.
 - Undo steps back through every edit, cell by cell, and brings back a grid that
   *Clear* wiped. `⌘Z` on a Mac, the undo button in the iOS toolbar; loading a
   different puzzle starts a fresh history.
+- Follows the system appearance, or takes **System / Light / Dark** from
+  **View ▸ Appearance** on a Mac and from the toolbar menu on iOS; the choice is
+  remembered.
 - Copy a grid out as 81 digits, or paste one in.
 - Ten bundled samples, including Platinum Blonde and AI Escargot.
 - A **puzzle corpus**: the 7,463-puzzle `r5M.txt` set ships with the app and
@@ -97,7 +100,7 @@ both a solution cap and a 2.5 s time limit.
 ```sh
 swift test                 # engine, model and corpus, 15 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 7 UI tests
+  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 8 UI tests
 ```
 
 The fifteen unit tests cover the wrapper and the engine through it:
@@ -109,8 +112,8 @@ bundled count and reading a file from disk.
 The iOS UI tests drive the real app in the simulator: the sample set loads from
 the resource bundle, a tap plus a pad digit writes the right cell and *Solve*
 leaves no blanks, *Clear* empties the grid, the corpus browser opens, loads its
-first puzzle and search narrows the list, and undo steps back through two
-entries and restores a cleared grid.
+first puzzle and search narrows the list, undo steps back through two entries
+and restores a cleared grid, and the appearance can be forced to dark.
 
 ## Keyboard
 
