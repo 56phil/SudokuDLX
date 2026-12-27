@@ -11,6 +11,10 @@ public struct BoardView: View {
   @Bindable private var model: BoardModel
   @FocusState private var isFocused: Bool
 
+  /// Scales the digits with the system text size instead of ignoring it, as a
+  /// canvas would by default. Capped in `draw` so a digit cannot touch a rule.
+  @ScaledMetric(relativeTo: .body) private var digitScale: CGFloat = 1
+
   private let boxLine: CGFloat = 2.5
   private let thinLine: CGFloat = 0.75
 
@@ -21,16 +25,22 @@ public struct BoardView: View {
   public var body: some View {
     GeometryReader { proxy in
       let side = min(proxy.size.width, proxy.size.height)
-      Canvas { context, size in
-        draw(&context, size: size)
+      ZStack {
+        Canvas { context, size in
+          draw(&context, size: size)
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Sudoku grid")
+        .accessibilityValue(model.board.digits)
+        .contentShape(Rectangle())
+        .onTapGesture { location in
+          select(at: location, side: side)
+        }
+        cellAccessibility(side: side)
       }
       .frame(width: side, height: side)
       .background(Self.boardBackground)
       .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.18)))
-      .contentShape(Rectangle())
-      .onTapGesture { location in
-        select(at: location, side: side)
-      }
       .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
     }
     .aspectRatio(1, contentMode: .fit)
@@ -39,9 +49,43 @@ public struct BoardView: View {
     .focused($isFocused)
     .onAppear { isFocused = true }
     .onKeyPress { press in handle(press) }
-    .accessibilityElement()
-    .accessibilityLabel("Sudoku grid")
-    .accessibilityValue(model.board.digits)
+  }
+
+  /// One accessibility element per cell, laid over the canvas but never
+  /// intercepting touches. VoiceOver can read the board cell by cell and
+  /// double-tap a cell to select it, then use the number pad or keyboard.
+  private func cellAccessibility(side: CGFloat) -> some View {
+    VStack(spacing: 0) {
+      ForEach(0..<Grid.side, id: \.self) { row in
+        HStack(spacing: 0) {
+          ForEach(0..<Grid.side, id: \.self) { column in
+            let index = row * Grid.side + column
+            Color.clear
+              .frame(width: side / 9, height: side / 9)
+              .accessibilityElement()
+              .accessibilityLabel("Row \(row + 1), column \(column + 1)")
+              .accessibilityValue(cellValue(index))
+              .accessibilityHint(cellHint(index))
+              .accessibilityAddTraits(
+                index == model.selected ? [.isButton, .isSelected] : .isButton
+              )
+              .accessibilityAction { model.select(index) }
+          }
+        }
+      }
+    }
+    .allowsHitTesting(false)
+  }
+
+  private func cellValue(_ index: Int) -> String {
+    let value = model.board[index]
+    return value == 0 ? "Empty" : String(value)
+  }
+
+  private func cellHint(_ index: Int) -> String {
+    if model.showsSolution { return "Solution" }
+    if model.isClue(index) { return "Clue" }
+    return model.grid[index] == 0 ? "" : "Entered"
   }
 
   /// The board sits on the window's own surface: the text background on macOS,
@@ -96,10 +140,11 @@ public struct BoardView: View {
     context.stroke(thin, with: .color(.primary.opacity(0.22)), lineWidth: thinLine)
     context.stroke(thick, with: .color(.primary.opacity(0.75)), lineWidth: boxLine)
 
+    let digitSize = min(cell * 0.6 * digitScale, cell * 0.86)
     for index in 0..<Grid.cellCount where board[index] != 0 {
       let clue = model.isClue(index)
       let text = Text(String(board[index]))
-        .font(.system(size: cell * 0.6, weight: clue ? .semibold : .regular, design: .rounded))
+        .font(.system(size: digitSize, weight: clue ? .semibold : .regular, design: .rounded))
         .foregroundStyle(color(for: index, conflicts: conflicts, isClue: clue))
       context.draw(text, at: center(of: index, cell: cell), anchor: .center)
     }

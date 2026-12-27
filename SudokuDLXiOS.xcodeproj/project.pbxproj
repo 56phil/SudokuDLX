@@ -10,6 +10,7 @@
 		1CE7C30567BFE24EF96E1A27 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A3B66D9775DF3D69B4BABF7 /* RootView.swift */; };
 		4DE82B581C96B11E95C5EF08 /* SudokuDLXUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B59D6C73787E039F032FC0C /* SudokuDLXUITests.swift */; };
 		50C346B897DB6B149046DB80 /* SudokuDLXKit in Frameworks */ = {isa = PBXBuildFile; productRef = 05A76A54DFE03F120A89172B /* SudokuDLXKit */; };
+		68193CCFCD21449EEBC5012F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 55C8153B306DF5F5C96F2E4F /* PrivacyInfo.xcprivacy */; };
 		6AA04F0602736CAD2E28FCDA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 268DBFE583C43E8E63E9E55B /* Assets.xcassets */; };
 		7BB64FC78125FDC4A856AC41 /* SudokuDLXUI in Frameworks */ = {isa = PBXBuildFile; productRef = 7677EB351983C7E981698023 /* SudokuDLXUI */; };
 		A498295431F7D5D7F07D038D /* SudokuDLXiOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D546075BCBB15A4119D0783E /* SudokuDLXiOSApp.swift */; };
@@ -30,6 +31,7 @@
 		268DBFE583C43E8E63E9E55B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3B59D6C73787E039F032FC0C /* SudokuDLXUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuDLXUITests.swift; sourceTree = "<group>"; };
 		3C4D5BBA99FBBD688E46704E /* SudokuDLXiOSUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SudokuDLXiOSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		55C8153B306DF5F5C96F2E4F /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		83780F205E32781725DABF23 /* SudokuDLXiOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SudokuDLXiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A15C0B8E4238C06CE2F20D46 /* SudokuDLX */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SudokuDLX; path = .; sourceTree = SOURCE_ROOT; };
 		D546075BCBB15A4119D0783E /* SudokuDLXiOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuDLXiOSApp.swift; sourceTree = "<group>"; };
@@ -84,6 +86,7 @@
 			isa = PBXGroup;
 			children = (
 				268DBFE583C43E8E63E9E55B /* Assets.xcassets */,
+				55C8153B306DF5F5C96F2E4F /* PrivacyInfo.xcprivacy */,
 				1A3B66D9775DF3D69B4BABF7 /* RootView.swift */,
 				D546075BCBB15A4119D0783E /* SudokuDLXiOSApp.swift */,
 			);
@@ -197,6 +200,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6AA04F0602736CAD2E28FCDA /* Assets.xcassets in Resources */,
+				68193CCFCD21449EEBC5012F /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

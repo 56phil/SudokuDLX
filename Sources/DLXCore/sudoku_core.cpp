@@ -108,6 +108,26 @@ const std::vector<std::vector<int>> &placementRows() {
 int placementCell(int index) { return index / kSize; }
 int placementValue(int index) { return index % kSize + 1; }
 
+// A dancing-links matrix with the 729 placement rows already inserted. The
+// rows never change, so one of these is built per thread and reused: a solve
+// only fixes the clues, searches, and releases them again. Thread-local rather
+// than shared because solves run on the concurrency pool, sometimes with the
+// corpus browser rating puzzles at the same time.
+struct SolverCache {
+  dlx::Solver solver{kColCount};
+
+  SolverCache() {
+    for (const std::vector<int> &columns : placementRows()) {
+      solver.addRowBorrowed(columns);
+    }
+  }
+};
+
+dlx::Solver &solverForThread() {
+  thread_local SolverCache cache;
+  return cache.solver;
+}
+
 } // namespace
 
 bool parsePuzzle(const std::string &rawPuzzle, Grid grid) {
@@ -176,10 +196,8 @@ SolveReport solve(const std::string &rawPuzzle, std::size_t maxSolutions,
     return report;
   }
 
-  dlx::Solver solver(kColCount);
-  for (const std::vector<int> &columns : placementRows()) {
-    solver.addRowBorrowed(columns);
-  }
+  dlx::Solver &solver = solverForThread();
+  solver.reset();
   for (int row = 0; row < kSize; ++row) {
     for (int column = 0; column < kSize; ++column) {
       const int value = grid[row][column];

@@ -79,6 +79,25 @@ void Solver::fixRow(int row) {
   }
 }
 
+void Solver::reset() {
+  // Undo the fixed rows in the reverse order they were covered, which is the
+  // order dancing links requires for an exact restore.
+  while (!fixedRows_.empty()) {
+    const std::vector<int> &columns =
+        *rows_[static_cast<std::size_t>(fixedRows_.back())];
+    for (auto it = columns.rbegin(); it != columns.rend(); ++it) {
+      uncover(columns_[static_cast<std::size_t>(*it)]);
+    }
+    fixedRows_.pop_back();
+  }
+  solutions_.clear();
+  current_.clear();
+  searchNodes_ = 0;
+  firstSolutionNodes_ = 0;
+  timedOut_ = false;
+  cancelled_ = false;
+}
+
 void Solver::cover(Node* column) {
   column->left->right = column->right;
   column->right->left = column->left;
@@ -159,7 +178,7 @@ void Solver::search() {
     }
     current_.pop_back();
 
-    if (timedOut_ || solutions_.size() >= maxSolutions_) {
+    if (timedOut_ || cancelled_ || solutions_.size() >= maxSolutions_) {
       break;
     }
   }

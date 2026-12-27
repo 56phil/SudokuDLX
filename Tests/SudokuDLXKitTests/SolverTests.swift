@@ -57,6 +57,30 @@ final class SolverTests: XCTestCase {
     XCTAssertEqual(report.firstSolutionNodes, 0)
   }
 
+  /// The thread's dancing-links matrix is reused, so a solve has to release its
+  /// fixed rows before the next puzzle uses it.
+  func testRepeatedSolvesLeaveNoStateBehind() throws {
+    let grid = try XCTUnwrap(Grid(digits: platinumBlonde))
+    let first = Solver.solve(grid, maxSolutions: 2)
+    let empty = Solver.solve(Grid(), maxSolutions: 3)
+    let again = Solver.solve(grid, maxSolutions: 2)
+    XCTAssertEqual(empty.count, 3)
+    XCTAssertEqual(first.solutions, again.solutions)
+    XCTAssertEqual(first.firstSolutionNodes, again.firstSolutionNodes)
+  }
+
+  func testCancelledSolveLeavesNoStateBehind() throws {
+    let grid = try XCTUnwrap(Grid(digits: platinumBlonde))
+    let cancellation = SolveCancellation()
+    cancellation.cancel()
+    let cancelled = Solver.solve(grid, maxSolutions: 2, cancellation: cancellation)
+    XCTAssertTrue(cancelled.cancelled)
+
+    let report = Solver.solve(grid, maxSolutions: 2)
+    XCTAssertEqual(report.count, 1)
+    XCTAssertTrue(report.solutions[0].isSolved)
+  }
+
   func testContradictoryCluesAreRejected() throws {
     // Two 8s in the last row.
     let grid = try XCTUnwrap(Grid(digits: String(solvedGrid.dropLast()) + "8"))

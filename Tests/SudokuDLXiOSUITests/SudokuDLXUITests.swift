@@ -175,6 +175,22 @@ final class SudokuDLXUITests: XCTestCase {
     assertGridBecomes(platinumBlonde, in: app, timeout: 5)
   }
 
+  /// The canvas is a single drawing; VoiceOver can still reach every cell
+  /// because each one is exposed as its own element above it.
+  func testEachCellIsAnAccessibilityElement() {
+    let app = launchApp()
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
+
+    let cell = app.descendants(matching: .any)["Row 1, column 1"]
+    XCTAssertTrue(cell.waitForExistence(timeout: 5), "each cell should be its own element")
+    XCTAssertEqual(cell.value as? String, "Empty")
+
+    cell.tap()
+    XCTAssertTrue(
+      app.descendants(matching: .any)["Row 1, column 1"].isSelected,
+      "activating a cell should select it")
+  }
+
   func testAppearanceCanBeForcedToDark() {
     let app = launchApp()
     XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))

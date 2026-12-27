@@ -34,6 +34,9 @@ SwiftUI.
 - Follows the system appearance, or takes **System / Light / Dark** from
   **View ▸ Appearance** on a Mac and from the toolbar menu on iOS; the choice is
   remembered.
+- VoiceOver reads the board cell by cell — row, column, digit, and whether it is
+  a clue, an entry or a solver digit — and double-tapping a cell selects it.
+  Digits also follow the system text size.
 - Opens on a **random puzzle from the corpus**, not a fixed one. The grid, your
   entries and the puzzle's name are saved as you go and restored on the next
   launch; **New puzzle** (`⌘N` on a Mac, the toolbar menu on iOS) draws another.
@@ -107,35 +110,38 @@ The split is deliberate: everything below the UI is platform-neutral and builds
 for both, so the two apps cannot drift apart in behaviour — only in layout and
 input.
 
-The 729 placement rows of the exact-cover matrix — the columns each candidate
-value covers — are built once per process and reused; each solve builds its own
-dancing-links node matrix from them, which costs far less than the search
-itself. The engine checks a deadline and a cancellation flag every 1,024 search
-nodes instead of per node; that is why a solve has both a solution cap and a
-2.5 s time limit, and why an edit can stop a search that is already running.
+The exact-cover matrix — the 729 placement rows, each listing the columns a
+candidate value covers — is built once per thread and reused for every solve on
+it: a search fixes the clues into it, runs, and releases them again. It is
+thread-local because solves run on the concurrency pool, sometimes while the
+corpus browser is rating puzzles on another thread. The engine checks a deadline
+and a cancellation flag every 1,024 search nodes instead of per node; that is
+why a solve has both a solution cap and a 2.5 s time limit, and why an edit can
+stop a search that is already running.
 
 ## Tests
 
 ```sh
-swift test                 # engine, corpus, history and sorting, 30 tests
+swift test                 # engine, corpus, history and sorting, 32 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 14 UI tests
+  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 15 UI tests
 ```
 
-The thirty unit tests cover the wrapper and the engine through it:
+The thirty-two unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
 cancellation, contradictory clues, malformed input, a completed grid being its
 own solution, the first-answer node count, conflict marking, the 81-digit round
-trip — plus corpus parsing, search, the bundled count and reading a file from
-disk.
+trip, the matrix staying clean between solves — plus corpus parsing, search, the
+bundled count and reading a file from disk.
 
 The iOS UI tests drive the real app in the simulator: the sample menu loads a
 puzzle from the resource bundle, a new puzzle is drawn from the corpus and
 named after its index, a tap plus a pad digit writes the right cell and *Solve*
 leaves no blanks, *Clear* empties the grid, the corpus browser opens, loads its
 first puzzle and search narrows the list, undo steps back through two entries
-and restores a cleared grid, the appearance can be forced to dark, and a typed
-digit comes back after a relaunch, a solved puzzle shows its difficulty and solve
+and restores a cleared grid, the appearance can be forced to dark, every cell is
+its own accessibility element and activating one selects it, and a typed digit
+comes back after a relaunch, a solved puzzle shows its difficulty and solve
 date in the corpus row, and sorting by solve time pulls that puzzle to the top.
 
 ## Keyboard

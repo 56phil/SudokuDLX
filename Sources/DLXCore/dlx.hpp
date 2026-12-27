@@ -35,8 +35,13 @@ public:
   int addRowBorrowed(const std::vector<int>& columns);
 
   // Forces `row` into every solution by covering its columns before the
-  // search starts, as the clues of a Sudoku do.
+  // search starts, as the clues of a Sudoku do. Fixed rows must not overlap;
+  // a puzzle is rejected before that can happen.
   void fixRow(int row);
+
+  // Releases every row fixed since construction and clears the search state,
+  // restoring the matrix so this solver can be reused for another puzzle.
+  void reset();
 
   // Enumerates exact covers, stopping after `maxSolutions` covers, once the
   // clock passes `deadline`, or when `cancel` (optional) reads true at a
