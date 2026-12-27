@@ -60,7 +60,12 @@ public struct CorpusBrowserView: View {
 
   public var body: some View {
     NavigationStack {
-      List {
+      VStack(spacing: 0) {
+        #if os(macOS)
+          controls
+          Divider()
+        #endif
+        List {
         Section {
           ForEach(rows, id: \.self) { index in
             Button {
@@ -80,6 +85,7 @@ public struct CorpusBrowserView: View {
                 trailing(for: index)
               }
             }
+            .buttonStyle(.plain)
             .accessibilityIdentifier("corpus-row-\(index)")
             .accessibilityLabel(accessibilityLabel(for: index))
             .task { await loadDifficulty(index) }
@@ -88,21 +94,27 @@ public struct CorpusBrowserView: View {
           Text(headerText)
         }
       }
+      .listStyle(.plain)
       .searchable(text: $query, prompt: "Digits in the puzzle")
       .navigationTitle(corpus.name)
+      }
       .toolbar {
-        ToolbarItem(placement: .primaryAction) {
-          Menu {
-            Picker("Sort by", selection: $sort) {
-              ForEach(CorpusSort.allCases) { order in
-                Text(order.title).tag(order)
+        #if os(iOS)
+          // iOS gets its search bar from .searchable, so the sort control rides
+          // in the toolbar instead of a header row.
+          ToolbarItem(placement: .primaryAction) {
+            Menu {
+              Picker("Sort by", selection: $sort) {
+                ForEach(CorpusSort.allCases) { order in
+                  Text(order.title).tag(order)
+                }
               }
+              .pickerStyle(.inline)
+            } label: {
+              Label("Sort", systemImage: "arrow.up.arrow.down")
             }
-            .pickerStyle(.inline)
-          } label: {
-            Label("Sort", systemImage: "arrow.up.arrow.down")
           }
-        }
+        #endif
         ToolbarItem(placement: .confirmationAction) {
           Button("Close") { dismiss() }
         }
@@ -114,6 +126,28 @@ public struct CorpusBrowserView: View {
       }
     }
     .frame(minWidth: 360, minHeight: 460)
+  }
+
+  /// A search field and a sort control, always visible: `.searchable` has no
+  /// home in a macOS sheet, and a toolbar item there collapses out of sight.
+  private var controls: some View {
+    HStack(spacing: 10) {
+      TextField("Digits in the puzzle", text: $query)
+        .textFieldStyle(.roundedBorder)
+        .frame(maxWidth: 260)
+      Spacer()
+      Picker("Sort by", selection: $sort) {
+        ForEach(CorpusSort.allCases) { order in
+          Text(order.title).tag(order)
+        }
+      }
+      .labelsHidden()
+      .pickerStyle(.menu)
+      .frame(width: 180)
+      .accessibilityIdentifier("corpus-sort")
+    }
+    .padding(.horizontal, 12)
+    .padding(.vertical, 8)
   }
 
   /// Capped so an empty search field does not ask the list for thousands of

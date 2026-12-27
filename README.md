@@ -48,7 +48,9 @@ SwiftUI.
   best **time to solve**. The list sorts by corpus order, difficulty, recently
   opened, recently solved or fastest solved; choosing difficulty rates the whole
   corpus once (about a third of a second) and caches the node counts, so the
-  order is complete rather than limited to what you have played.
+  order is complete rather than limited to what you have played. On a Mac the
+  browser puts its search field and sort pop-up above the list; on iOS the sort
+  control sits in the sheet's toolbar and search is the standard search bar.
 
 ## Build and run
 
