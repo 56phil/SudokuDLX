@@ -17,7 +17,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "7CEE5FCD9513CE7CA9BC5768"
-               BuildableName = "SudokuDLXiOS.app"
+               BuildableName = "Sudoku DLX.app"
                BlueprintName = "SudokuDLXiOS"
                ReferencedContainer = "container:SudokuDLXiOS.xcodeproj">
             </BuildableReference>
@@ -34,7 +34,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "7CEE5FCD9513CE7CA9BC5768"
-            BuildableName = "SudokuDLXiOS.app"
+            BuildableName = "Sudoku DLX.app"
             BlueprintName = "SudokuDLXiOS"
             ReferencedContainer = "container:SudokuDLXiOS.xcodeproj">
          </BuildableReference>
@@ -70,7 +70,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "7CEE5FCD9513CE7CA9BC5768"
-            BuildableName = "SudokuDLXiOS.app"
+            BuildableName = "Sudoku DLX.app"
             BlueprintName = "SudokuDLXiOS"
             ReferencedContainer = "container:SudokuDLXiOS.xcodeproj">
          </BuildableReference>
@@ -89,7 +89,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "7CEE5FCD9513CE7CA9BC5768"
-            BuildableName = "SudokuDLXiOS.app"
+            BuildableName = "Sudoku DLX.app"
             BlueprintName = "SudokuDLXiOS"
             ReferencedContainer = "container:SudokuDLXiOS.xcodeproj">
          </BuildableReference>

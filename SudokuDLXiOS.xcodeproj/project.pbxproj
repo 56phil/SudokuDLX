@@ -27,12 +27,12 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		0425748E804B141EE4AFEA99 /* Sudoku DLX.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "Sudoku DLX.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		1A3B66D9775DF3D69B4BABF7 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		268DBFE583C43E8E63E9E55B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3B59D6C73787E039F032FC0C /* SudokuDLXUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuDLXUITests.swift; sourceTree = "<group>"; };
 		3C4D5BBA99FBBD688E46704E /* SudokuDLXiOSUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SudokuDLXiOSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		55C8153B306DF5F5C96F2E4F /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		83780F205E32781725DABF23 /* SudokuDLXiOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SudokuDLXiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A15C0B8E4238C06CE2F20D46 /* SudokuDLX */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SudokuDLX; path = .; sourceTree = SOURCE_ROOT; };
 		D546075BCBB15A4119D0783E /* SudokuDLXiOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuDLXiOSApp.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -106,7 +106,7 @@
 		F2236289DB2E0ACAEBAAAFE8 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				83780F205E32781725DABF23 /* SudokuDLXiOS.app */,
+				0425748E804B141EE4AFEA99 /* Sudoku DLX.app */,
 				3C4D5BBA99FBBD688E46704E /* SudokuDLXiOSUITests.xctest */,
 			);
 			name = Products;
@@ -133,7 +133,7 @@
 				05A76A54DFE03F120A89172B /* SudokuDLXKit */,
 			);
 			productName = SudokuDLXiOS;
-			productReference = 83780F205E32781725DABF23 /* SudokuDLXiOS.app */;
+			productReference = 0425748E804B141EE4AFEA99 /* Sudoku DLX.app */;
 			productType = "com.apple.product-type.application";
 		};
 		E24716CC0710E361505874C4 /* SudokuDLXiOSUITests */ = {
@@ -383,6 +383,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Sudoku DLX";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.puzzle-games";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -390,7 +391,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.philhuffman.sudokudlx;
 				PRODUCT_NAME = "Sudoku DLX";
 				SDKROOT = iphoneos;
@@ -425,6 +426,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Sudoku DLX";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.puzzle-games";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -432,7 +434,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.philhuffman.sudokudlx;
 				PRODUCT_NAME = "Sudoku DLX";
 				SDKROOT = iphoneos;
