@@ -1,16 +1,19 @@
 # Sudoku DLX
 
-A native macOS Sudoku app that solves puzzles with Knuth's Algorithm X over a
-dancing-links matrix — the same C++ exact-cover engine as
+A native macOS and iOS Sudoku app that solves puzzles with Knuth's Algorithm X
+over a dancing-links matrix — the same C++ exact-cover engine as
 [Solve_Sudoku_with_DLX](https://github.com/56phil/Solve_Sudoku_with_DLX), behind
-a SwiftUI window.
+SwiftUI.
 
-![Sudoku DLX with the Platinum Blonde puzzle solved](docs/screenshot.png)
+![Sudoku DLX on macOS with the Platinum Blonde puzzle solved](docs/screenshot.png)
+
+![The same puzzle on iPhone, with the number pad](docs/screenshot-ios.png)
 
 ## What it does
 
-- A 9×9 grid you type into: click a cell, enter `1`–`9`, move with the arrow
-  keys, clear with `Delete` or `Space`.
+- A 9×9 grid you type into on a Mac (click a cell, `1`–`9`, arrow keys,
+  `Delete` or `Space` to clear) and tap into on an iPhone or iPad (select a
+  cell, then use the number pad).
 - **Solve** enumerates answers with the engine and reports how many exist:
   one, several, none, or "contradictory clues" when a value repeats in a row,
   column or box. The count is bounded by *Stop after* (1, 2, 10 or 1,000), so
@@ -24,7 +27,9 @@ a SwiftUI window.
 
 ## Build and run
 
-macOS 14 or newer, Xcode 16 or newer.
+macOS 14 or newer, iOS 17 or newer, Xcode 16 or newer.
+
+### macOS
 
 ```sh
 swift build            # compile
@@ -38,13 +43,40 @@ properly only in the bundle.
 Installing an ad-hoc signed copy on another Mac needs a right-click → *Open* the
 first time; see [UNSIGNED_INSTALL.md](UNSIGNED_INSTALL.md).
 
+### iOS
+
+SwiftPM cannot produce an `.app` for a device or a simulator, so the iOS app is
+an Xcode target generated from `project.yml`:
+
+```sh
+xcodegen generate      # writes SudokuDLXiOS.xcodeproj
+open SudokuDLXiOS.xcodeproj
+```
+
+Or from the command line:
+
+```sh
+xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -derivedDataPath .build/ios build
+```
+
+Signing for a device needs a development team selected in the target's
+*Signing & Capabilities* tab; simulator builds run unsigned.
+
 ## How it is put together
 
 | Target | Language | Role |
 | --- | --- | --- |
 | `DLXCore` | C++17 | Dancing-links solver, the Sudoku→exact-cover encoder, and a small C interface (`include/dlx_c.h`) |
 | `SudokuDLXKit` | Swift | `Grid` and `Solver`: parsing, clue-conflict detection, solve reports with timing |
-| `SudokuDLX` | SwiftUI | The window, the canvas-drawn board, keyboard input |
+| `SudokuDLXUI` | SwiftUI | The board, the model behind it and the bundled samples, shared by both apps |
+| `SudokuDLX` | SwiftUI | macOS window: side panel, menu commands, keyboard entry |
+| `SudokuDLXiOS` | SwiftUI | iOS window: number pad, toolbar, navigation title (Xcode target generated from `project.yml`) |
+
+The split is deliberate: everything below the UI is platform-neutral and builds
+for both, so the two apps cannot drift apart in behaviour — only in layout and
+input.
 
 The 729-row exact-cover matrix is built once per process and reused for every
 solve, so the second solve of a session has no setup cost. The engine checks a
@@ -54,13 +86,19 @@ both a solution cap and a 2.5 s time limit.
 ## Tests
 
 ```sh
-swift test
+swift test                 # engine and model, 9 tests
+xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
+  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 3 UI tests
 ```
 
-Nine tests cover the wrapper and the engine through it: unique-solution puzzles,
-clue preservation, the solution cap, the time limit, contradictory clues,
-malformed input, a completed grid being its own solution, conflict marking, and
-the 81-digit round trip.
+The nine unit tests cover the wrapper and the engine through it: unique-solution
+puzzles, clue preservation, the solution cap, the time limit, contradictory
+clues, malformed input, a completed grid being its own solution, conflict
+marking, and the 81-digit round trip.
+
+The iOS UI tests drive the real app in the simulator: the sample set loads from
+the resource bundle, a tap plus a pad digit writes into the right cell and
+*Solve* leaves no blanks, and *Clear* empties the grid.
 
 ## Keyboard
 
@@ -73,6 +111,10 @@ the 81-digit round trip.
 | `⌘↩` | Solve |
 | `⌘⇧C`, `⌘⇧V` | Copy the grid, paste a puzzle |
 | `⌘N` | Clear the grid |
+
+On iPhone and iPad the number pad replaces the keyboard; the toolbar carries the
+sample menu, paste and clear. With a hardware keyboard attached, the Mac keys
+work there too, since the board is the same view.
 
 ## Acknowledgements
 

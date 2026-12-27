@@ -1,4 +1,5 @@
 import SudokuDLXKit
+import SudokuDLXUI
 import SwiftUI
 
 struct ContentView: View {

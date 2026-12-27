@@ -1,23 +1,31 @@
 import SudokuDLXKit
 import SwiftUI
 
+#if os(iOS)
+  import UIKit
+#endif
+
 /// The grid itself, drawn on a canvas so the box rules and the outer frame are
 /// a single crisp path rather than stacked borders.
-struct BoardView: View {
-  @Bindable var model: BoardModel
+public struct BoardView: View {
+  @Bindable private var model: BoardModel
   @FocusState private var isFocused: Bool
 
   private let boxLine: CGFloat = 2.5
   private let thinLine: CGFloat = 0.75
 
-  var body: some View {
+  public init(model: BoardModel) {
+    self.model = model
+  }
+
+  public var body: some View {
     GeometryReader { proxy in
       let side = min(proxy.size.width, proxy.size.height)
       Canvas { context, size in
         draw(&context, size: size)
       }
       .frame(width: side, height: side)
-      .background(Color(nsColor: .textBackgroundColor))
+      .background(Self.boardBackground)
       .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.18)))
       .contentShape(Rectangle())
       .onTapGesture { location in
@@ -31,7 +39,19 @@ struct BoardView: View {
     .focused($isFocused)
     .onAppear { isFocused = true }
     .onKeyPress { press in handle(press) }
+    .accessibilityElement()
     .accessibilityLabel("Sudoku grid")
+    .accessibilityValue(model.board.digits)
+  }
+
+  /// The board sits on the window's own surface: the text background on macOS,
+  /// a grouped cell on iOS.
+  private static var boardBackground: Color {
+    #if os(macOS)
+      Color(nsColor: .textBackgroundColor)
+    #else
+      Color(uiColor: .secondarySystemGroupedBackground)
+    #endif
   }
 
   // MARK: Drawing

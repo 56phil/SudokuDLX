@@ -1,0 +1,52 @@
+import XCTest
+
+final class SudokuDLXUITests: XCTestCase {
+  private let platinumBlonde =
+    "000000012000000003002300400001800005060070800000009000008500000900040500470006000"
+
+  override func setUp() {
+    continueAfterFailure = false
+  }
+
+  func testSampleLoadsFromTheBundle() {
+    let app = XCUIApplication()
+    app.launch()
+
+    XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
+    XCTAssertEqual(gridValue(in: app), platinumBlonde)
+    XCTAssertTrue(app.staticTexts["21 clues"].exists)
+  }
+
+  func testNumberPadEntryAndSolve() {
+    let app = XCUIApplication()
+    app.launch()
+
+    let grid = app.descendants(matching: .any)["Sudoku grid"]
+    XCTAssertTrue(grid.waitForExistence(timeout: 10))
+
+    // First cell of Platinum Blonde is blank; the solution there is 8.
+    grid.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.06)).tap()
+    app.buttons["8"].tap()
+    XCTAssertEqual(Array(gridValue(in: app)).first, "8")
+
+    app.buttons["Solve"].tap()
+    XCTAssertTrue(app.staticTexts["Unique solution"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["1 of 1"].exists)
+    XCTAssertFalse(gridValue(in: app).contains("0"), "solved grid still has blanks")
+  }
+
+  func testClearEmptiesTheGrid() {
+    let app = XCUIApplication()
+    app.launch()
+
+    XCTAssertTrue(app.navigationBars["Platinum Blonde"].waitForExistence(timeout: 10))
+    app.buttons["Clear"].tap()
+
+    XCTAssertTrue(app.staticTexts["Empty grid"].waitForExistence(timeout: 5))
+    XCTAssertEqual(gridValue(in: app), String(repeating: "0", count: 81))
+  }
+
+  private func gridValue(in app: XCUIApplication) -> String {
+    app.descendants(matching: .any)["Sudoku grid"].value as? String ?? ""
+  }
+}

@@ -1,20 +1,25 @@
-import AppKit
 import Foundation
 import Observation
 import SudokuDLXKit
 
+#if os(macOS)
+  import AppKit
+#else
+  import UIKit
+#endif
+
 /// Everything the window shows: the grid being edited, the answers the engine
-/// found, and which of the two is on screen.
+/// found, and which of the two is on screen. Shared by the macOS and iOS apps.
 @MainActor
 @Observable
-final class BoardModel {
-  struct Sample: Identifiable, Sendable {
-    let id = UUID()
-    let name: String
-    let puzzle: Grid
+public final class BoardModel {
+  public struct Sample: Identifiable, Sendable {
+    public let id = UUID()
+    public let name: String
+    public let puzzle: Grid
   }
 
-  enum Status: Equatable {
+  public enum Status: Equatable {
     case ready
     case solved
     case noSolution
@@ -22,20 +27,20 @@ final class BoardModel {
     case timedOut
   }
 
-  var grid = Grid()
-  var selected: Int?
-  var solutions: [Grid] = []
-  var solutionIndex = 0
-  var showsSolution = false
-  var status: Status = .ready
-  var elapsed: TimeInterval = 0
+  public var grid = Grid()
+  public var selected: Int?
+  public var solutions: [Grid] = []
+  public var solutionIndex = 0
+  public var showsSolution = false
+  public var status: Status = .ready
+  public var elapsed: TimeInterval = 0
   /// Upper bound passed to the engine; 2 means "stop once a second answer
   /// proves this is not unique".
-  var solutionLimit = 2
-  var sampleName: String?
-  var samples: [Sample] = []
+  public var solutionLimit = 2
+  public var sampleName: String?
+  public var samples: [Sample] = []
 
-  init() {
+  public init() {
     samples = Self.loadSamples()
     if let first = samples.first {
       grid = first.puzzle
@@ -43,17 +48,17 @@ final class BoardModel {
     }
   }
 
-  var board: Grid {
+  public var board: Grid {
     showsSolution && solutions.indices.contains(solutionIndex)
       ? solutions[solutionIndex] : grid
   }
 
   /// Cells whose digit clashes with another in its row, column or box.
-  var conflicts: Set<Int> { grid.conflictingCells }
+  public var conflicts: Set<Int> { grid.conflictingCells }
 
-  var canStepSolutions: Bool { showsSolution && solutions.count > 1 }
+  public var canStepSolutions: Bool { showsSolution && solutions.count > 1 }
 
-  var statusText: String {
+  public var statusText: String {
     switch status {
     case .ready:
       return grid.clueCount == 0 ? "Empty grid" : "\(grid.clueCount) clues"
@@ -68,38 +73,38 @@ final class BoardModel {
     }
   }
 
-  var elapsedText: String? {
+  public var elapsedText: String? {
     elapsed > 0 ? formatted(elapsed) : nil
   }
 
   // MARK: Editing
 
-  func enter(_ value: UInt8) {
+  public func enter(_ value: UInt8) {
     guard let index = selected, !showsSolution else { return }
     grid[index] = value
     sampleName = nil
     invalidateSolutions()
   }
 
-  func clearSelected() {
+  public func clearSelected() {
     guard let index = selected, !showsSolution else { return }
     grid[index] = 0
     sampleName = nil
     invalidateSolutions()
   }
 
-  func moveSelection(row: Int, column: Int) {
+  public func moveSelection(row: Int, column: Int) {
     let current = selected ?? 0
     let newRow = min(8, max(0, (current / 9) + row))
     let newColumn = min(8, max(0, (current % 9) + column))
     selected = newRow * 9 + newColumn
   }
 
-  func select(_ index: Int) {
+  public func select(_ index: Int) {
     selected = index
   }
 
-  func clearAll() {
+  public func clearAll() {
     grid.clear()
     selected = 0
     sampleName = nil
@@ -109,14 +114,15 @@ final class BoardModel {
     elapsed = 0
   }
 
-  func load(_ sample: Sample) {
+  public func load(_ sample: Sample) {
     grid = sample.puzzle
     sampleName = sample.name
     selected = nil
     resetSolutions()
   }
 
-  func load(digits: String) -> Bool {
+  @discardableResult
+  public func load(digits: String) -> Bool {
     guard let parsed = Grid(digits: digits) else { return false }
     grid = parsed
     sampleName = nil
@@ -127,7 +133,7 @@ final class BoardModel {
 
   // MARK: Solving
 
-  func solve() {
+  public func solve() {
     let report = Solver.solve(grid, maxSolutions: solutionLimit, timeLimit: 2.5)
     elapsed = report.elapsed
     solutions = report.solutions
@@ -142,29 +148,37 @@ final class BoardModel {
     }
   }
 
-  func stepSolution(_ delta: Int) {
+  public func stepSolution(_ delta: Int) {
     guard !solutions.isEmpty else { return }
     let count = solutions.count
     solutionIndex = ((solutionIndex + delta) % count + count) % count
     showsSolution = true
   }
 
-  func toggleSolutionView() {
+  public func toggleSolutionView() {
     guard !solutions.isEmpty else { return }
     showsSolution.toggle()
   }
 
   // MARK: Clipboard
 
-  func copyPuzzle() {
-    let pasteboard = NSPasteboard.general
-    pasteboard.clearContents()
-    pasteboard.setString(board.digits, forType: .string)
+  public func copyPuzzle() {
+    #if os(macOS)
+      let pasteboard = NSPasteboard.general
+      pasteboard.clearContents()
+      pasteboard.setString(board.digits, forType: .string)
+    #else
+      UIPasteboard.general.string = board.digits
+    #endif
   }
 
   @discardableResult
-  func pastePuzzle() -> Bool {
-    guard let text = NSPasteboard.general.string(forType: .string) else { return false }
+  public func pastePuzzle() -> Bool {
+    #if os(macOS)
+      guard let text = NSPasteboard.general.string(forType: .string) else { return false }
+    #else
+      guard let text = UIPasteboard.general.string else { return false }
+    #endif
     return load(digits: text)
   }
 

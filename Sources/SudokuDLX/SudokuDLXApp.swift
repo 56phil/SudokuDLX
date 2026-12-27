@@ -1,3 +1,4 @@
+import SudokuDLXUI
 import SwiftUI
 
 @main

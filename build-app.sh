@@ -25,12 +25,12 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BINARY" "$APP_DIR/Contents/MacOS/SudokuDLX"
 chmod +x "$APP_DIR/Contents/MacOS/SudokuDLX"
 
-cp "$PROJECT_DIR/Sources/SudokuDLX/Resources/AppIcon.icns" \
+cp "$PROJECT_DIR/Sources/SudokuDLXUI/Resources/AppIcon.icns" \
   "$APP_DIR/Contents/Resources/AppIcon.icns"
 
 # SwiftPM resources land next to the binary as a bundle; the app needs them
 # under Contents/Resources to find them at runtime.
-cp -R "$PROJECT_DIR/.build/release/SudokuDLX_SudokuDLX.bundle" \
+cp -R "$PROJECT_DIR/.build/release/SudokuDLX_SudokuDLXUI.bundle" \
   "$APP_DIR/Contents/Resources/" 2>/dev/null || true
 
 echo -n "APPL????" > "$APP_DIR/Contents/PkgInfo"

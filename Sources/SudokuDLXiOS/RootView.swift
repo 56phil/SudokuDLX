@@ -1,0 +1,170 @@
+import SudokuDLXKit
+import SudokuDLXUI
+import SwiftUI
+
+/// iPhone and iPad layout: the board on top, a number pad under it, and the
+/// solve and navigation controls at the bottom. The keyboard entry the macOS
+/// build relies on needs a hardware keyboard, so the pad is the primary input.
+struct RootView: View {
+  @Bindable var model: BoardModel
+
+  var body: some View {
+    GeometryReader { proxy in
+      let boardSide = max(240, proxy.size.width - 32)
+      ScrollView {
+        VStack(spacing: 12) {
+          BoardView(model: model)
+            .frame(width: boardSide, height: boardSide)
+          statusRow
+          if !model.solutions.isEmpty {
+            solutionNavigation
+          }
+          NumberPad(
+            enter: { model.enter($0) },
+            erase: { model.clearSelected() },
+            disabled: model.showsSolution)
+          solveButton
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+      }
+      .scrollBounceBehavior(.basedOnSize)
+    }
+    .background(Color(uiColor: .systemGroupedBackground))
+    .navigationTitle(model.sampleName ?? "Sudoku DLX")
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItem(placement: .topBarLeading) {
+        Menu {
+          ForEach(model.samples) { sample in
+            Button(sample.name) { model.load(sample) }
+          }
+        } label: {
+          Label("Samples", systemImage: "square.grid.3x3")
+        }
+      }
+      ToolbarItemGroup(placement: .topBarTrailing) {
+        Button {
+          model.pastePuzzle()
+        } label: {
+          Label("Paste", systemImage: "doc.on.clipboard")
+        }
+        Button {
+          model.clearAll()
+        } label: {
+          Label("Clear", systemImage: "trash")
+        }
+      }
+    }
+  }
+
+  private var statusRow: some View {
+    HStack(spacing: 8) {
+      Circle()
+        .fill(indicatorColor)
+        .frame(width: 8, height: 8)
+      Text(model.statusText)
+        .font(.subheadline)
+      Spacer()
+      if let elapsed = model.elapsedText {
+        Text(elapsed)
+          .font(.subheadline.monospacedDigit())
+          .foregroundStyle(.secondary)
+      }
+    }
+  }
+
+  private var indicatorColor: Color {
+    switch model.status {
+    case .ready: return .secondary
+    case .solved: return model.solutions.count == 1 ? .green : .orange
+    case .noSolution, .contradictoryClues: return .red
+    case .timedOut: return .yellow
+    }
+  }
+
+  private var solveButton: some View {
+    Button {
+      model.solve()
+    } label: {
+      Label("Solve", systemImage: "play.fill")
+        .font(.headline)
+        .frame(maxWidth: .infinity, minHeight: 44)
+    }
+    .buttonStyle(.borderedProminent)
+  }
+
+  private var solutionNavigation: some View {
+    HStack(spacing: 12) {
+      Button {
+        model.stepSolution(-1)
+      } label: {
+        Image(systemName: "chevron.left")
+      }
+      .disabled(!model.canStepSolutions)
+
+      Text(solutionLabel)
+        .font(.subheadline.monospacedDigit())
+        .frame(maxWidth: .infinity)
+
+      Button {
+        model.stepSolution(1)
+      } label: {
+        Image(systemName: "chevron.right")
+      }
+      .disabled(!model.canStepSolutions)
+
+      Button(model.showsSolution ? "Puzzle" : "Solution") {
+        model.toggleSolutionView()
+      }
+    }
+    .buttonStyle(.bordered)
+  }
+
+  private var solutionLabel: String {
+    guard !model.solutions.isEmpty else { return "No solutions" }
+    let index = model.solutionIndex + 1
+    return
+      "\(index) of \(model.solutions.count)\(model.solutions.count >= model.solutionLimit ? "+" : "")"
+  }
+}
+
+/// Digit entry for touch: 1–9 in a three-by-three grid and one erase key.
+private struct NumberPad: View {
+  let enter: (UInt8) -> Void
+  let erase: () -> Void
+  let disabled: Bool
+
+  private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
+
+  var body: some View {
+    LazyVGrid(columns: columns, spacing: 8) {
+      ForEach(1...9, id: \.self) { value in
+        Button {
+          enter(UInt8(value))
+        } label: {
+          Text(String(value))
+            .font(.title2)
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+        .disabled(disabled)
+      }
+      Button {
+        erase()
+      } label: {
+        Label("Erase", systemImage: "delete.left")
+          .frame(maxWidth: .infinity, minHeight: 44)
+      }
+      .buttonStyle(.bordered)
+      .gridCellColumns(3)
+      .disabled(disabled)
+    }
+  }
+}
+
+#Preview {
+  NavigationStack {
+    RootView(model: BoardModel())
+  }
+}
