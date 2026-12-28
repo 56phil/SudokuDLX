@@ -28,6 +28,14 @@ chmod +x "$APP_DIR/Contents/MacOS/SudokuDLX"
 cp "$PROJECT_DIR/Sources/SudokuDLXUI/Resources/AppIcon.icns" \
   "$APP_DIR/Contents/Resources/AppIcon.icns"
 
+# The privacy manifest belongs at the bundle root, in Contents/Resources; App
+# Review reads it there, and nothing in a SwiftPM build puts one in an app
+# bundle. This root copy serves macOS; Sources/SudokuDLXiOS/PrivacyInfo.xcprivacy
+# serves the iOS app. Both declare UserDefaults (reason CA92.1), the only
+# required-reason API either app uses.
+cp "$PROJECT_DIR/PrivacyInfo.xcprivacy" \
+  "$APP_DIR/Contents/Resources/PrivacyInfo.xcprivacy"
+
 # SwiftPM resource bundles land next to the binary; the app needs them under
 # Contents/Resources to find them at runtime. Both the UI bundle (samples, icon)
 # and the kit bundle (the corpus) are copied.
