@@ -44,6 +44,8 @@ targets:
         # The macOS bundle takes its version from the git tag; the iOS bundle
         # has no such hook, so this is the one place to bump alongside the tag.
         MARKETING_VERSION: "0.8.4"
+        # App Store uploads need a fresh build number; archive-ios.sh overrides
+        # this with the commit count.
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES

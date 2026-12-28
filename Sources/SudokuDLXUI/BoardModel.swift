@@ -73,11 +73,15 @@ public final class BoardModel {
   /// The cap that produced `solutions`, kept so a later change to the picker
   /// cannot rewrite what the search proved. The labels read this.
   public private(set) var solutionLimitUsed: Int?
+  /// True when the last solve stopped at its time limit, so its answers are
+  /// partial: one answer proves nothing about uniqueness and a count below the
+  /// cap is not a total.
+  public private(set) var solutionSearchIncomplete = false
   /// True when the search stopped at its cap, so more answers may exist. Set
   /// from the solve that produced `solutions`, not from the current picker.
   public var hasMoreSolutions: Bool {
-    guard let used = solutionLimitUsed else { return false }
-    return solutions.count >= used
+    guard !solutions.isEmpty, let used = solutionLimitUsed else { return false }
+    return solutions.count >= used || solutionSearchIncomplete
   }
   public var sampleName: String?
   public var samples: [Sample] = []
@@ -263,6 +267,14 @@ public final class BoardModel {
     runningSince = .now
   }
 
+  /// An edit that takes a finished grid back to unfinished restarts the clock,
+  /// keeping the banked time and withdrawing the recorded completion.
+  private func resumeClockIfUnsolved() {
+    guard !grid.isSolved, runningSince == nil else { return }
+    handSolveSeconds = nil
+    runningSince = .now
+  }
+
   public func handSolveText(at date: Date = .now) -> String {
     Self.clock(handSolveTime(at: date))
   }
@@ -335,21 +347,29 @@ public final class BoardModel {
     clues[index] = false
     // Removing a clue changes the puzzle, not just the entries.
     if wasClue { puzzleDigits = gridWithCluesOnly().digits }
+    resumeClockIfUnsolved()
     sampleName = nil
     invalidateSolutions()
     persist()
   }
 
   /// A puzzle completed by hand is a solve too: the time is how long the clock
-  /// ran, and the node count comes from the engine.
+  /// ran, and the node count comes from solving the puzzle's clues. Solving
+  /// the finished grid instead would visit a single node and rate every
+  /// hand-solved puzzle "very easy". The record is keyed by the puzzle's
+  /// clues, the same key the corpus browser reads.
   private func recordIfSolvedByHand() {
     guard grid.isSolved else { return }
     let seconds = handSolveTime()
     bankedTime = seconds
     runningSince = nil
     handSolveSeconds = seconds
-    let iterations = Solver.solve(grid, maxSolutions: 1).firstSolutionNodes
-    history.markSolved(grid.digits, seconds: seconds, iterations: iterations)
+    let clueGrid = gridWithCluesOnly()
+    // A grid typed from scratch has no clues, so there is no puzzle to rate
+    // and no identity worth storing the time under.
+    guard clueGrid.clueCount > 0 else { return }
+    let iterations = Solver.solve(clueGrid, maxSolutions: 1).firstSolutionNodes
+    history.markSolved(clueGrid.digits, seconds: seconds, iterations: iterations)
   }
 
   /// Puts the puzzle back the way it was before the last edit, including a
@@ -511,6 +531,7 @@ public final class BoardModel {
       solutions = []
       solutionIndex = 0
       solutionLimitUsed = nil
+      solutionSearchIncomplete = false
       showsSolution = false
       status = .failed
       return
@@ -519,6 +540,7 @@ public final class BoardModel {
     solutions = report.solutions
     solutionIndex = 0
     solutionLimitUsed = report.solutions.isEmpty ? nil : limit
+    solutionSearchIncomplete = !report.solutions.isEmpty && report.timedOut
     // Do not swap the board out from under the person: the answer is one tap
     // away through the solution controls.
     showsSolution = false
@@ -581,6 +603,23 @@ public final class BoardModel {
     analysisCancellation = nil
     isChecking = false
     guard !report.cancelled else { return }
+    if report.failure != nil {
+      wrongCells = []
+      checkSummary = "The solver failed; nothing to check against."
+      return
+    }
+    if report.contradictoryClues {
+      wrongCells = []
+      checkSummary = "The clues contradict each other."
+      return
+    }
+    if report.timedOut {
+      // A partial search cannot prove uniqueness or judge a digit, so guessing
+      // from the answers it found would mark correct digits as wrong.
+      wrongCells = []
+      checkSummary = "Search time limit reached; nothing to check against."
+      return
+    }
 
     if report.solutions.count > 1 {
       wrongCells = []
@@ -635,9 +674,22 @@ public final class BoardModel {
     guard analysisCancellation === cancellation else { return }
     analysisCancellation = nil
     isChecking = false
-    guard !report.cancelled, grid == puzzle, let solution = report.solutions.first,
-      grid[index] == 0
-    else { return }
+    guard !report.cancelled, grid == puzzle, grid[index] == 0 else { return }
+    if report.failure != nil {
+      checkSummary = "The solver failed; no hint available."
+      return
+    }
+    if report.contradictoryClues {
+      checkSummary = "The clues contradict each other; no hint available."
+      return
+    }
+    guard let solution = report.solutions.first else {
+      checkSummary =
+        report.timedOut
+        ? "Search time limit reached; no hint available."
+        : "No solution for these clues; no hint available."
+      return
+    }
     pushUndo()
     grid[index] = solution[index]
     candidates[index] = 0
@@ -745,17 +797,26 @@ public final class BoardModel {
     solutionIndex = 0
     solutionNodes = nil
     solutionLimitUsed = nil
+    solutionSearchIncomplete = false
     showsSolution = false
     status = .ready
   }
 
   private var solvedSummary: String {
-    if solutions.count == 1 {
-      // A cap of one cannot tell one answer from many, so uniqueness is only
-      // claimed when the search was allowed to look for a second.
-      return hasMoreSolutions ? "At least one solution" : "Unique solution"
-    }
-    return "\(solutions.count)\(hasMoreSolutions ? "+" : "") solutions"
+    Self.solutionSummary(
+      count: solutions.count, limitUsed: solutionLimitUsed,
+      searchIncomplete: solutionSearchIncomplete)
+  }
+
+  /// The label for a finished search. A cap of one cannot tell one answer from
+  /// many, and a search that hit its time limit proves nothing about the
+  /// answers it missed, so uniqueness is only claimed by a completed search
+  /// that stopped short of its cap.
+  static func solutionSummary(count: Int, limitUsed: Int?, searchIncomplete: Bool) -> String {
+    guard count > 0 else { return "No solutions" }
+    let mayHaveMore = searchIncomplete || (limitUsed.map { count >= $0 } ?? false)
+    if count == 1 { return mayHaveMore ? "At least one solution" : "Unique solution" }
+    return "\(count)\(mayHaveMore ? "+" : "") solutions"
   }
 
   // MARK: Session

@@ -36,15 +36,20 @@ esac
 version=$(sed -n 's/.*MARKETING_VERSION: *"\{0,1\}\([0-9.]*\)"\{0,1\}.*/\1/p' project.yml | head -1)
 [ -n "$version" ] || { echo "no MARKETING_VERSION in project.yml" >&2; exit 1; }
 
+# App Store Connect rejects a build number it has already accepted, so default
+# to the commit count (monotonic on main) and let BUILD_NUMBER override it.
+build_number="${BUILD_NUMBER:-$(git rev-list --count HEAD)}"
+
 archive="dist/SudokuDLX-iOS.xcarchive"
 export_dir="dist/ios"
 rm -rf "$archive" "$export_dir"
 mkdir -p "$export_dir"
 
-echo "== archive $version =="
+echo "== archive $version ($build_number) =="
 xcodebuild -project SudokuDLX.xcodeproj -scheme SudokuDLXiOS \
   -configuration Release -destination 'generic/platform=iOS' \
   -archivePath "$archive" \
+  CURRENT_PROJECT_VERSION="$build_number" \
   DEVELOPMENT_TEAM="$TEAM_ID" -allowProvisioningUpdates archive
 
 cat > "$export_dir/ExportOptions.plist" <<PLIST
