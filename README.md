@@ -134,6 +134,8 @@ upload with App Store Connect API key variables. See the script header.
 - **macOS** ships as an ad-hoc signed `.app` in a zip, built by
   `scripts/release.sh`. It is not notarized, so a first launch on another Mac
   needs right-click → *Open*; see [UNSIGNED_INSTALL.md](UNSIGNED_INSTALL.md).
+  The bundle carries `PrivacyInfo.xcprivacy` (UserDefaults, reason `CA92.1`),
+  mirroring the iOS target's manifest.
 - **iOS distribution is paused.** The Apple developer account that App Store
   and TestFlight builds depend on is being re-established, so
   `scripts/archive-ios.sh` (and any `--upload`) is not run for now. Simulator
