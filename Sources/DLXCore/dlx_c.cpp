@@ -103,15 +103,3 @@ int dlx_solve_puzzle(const char *puzzle81, int maxSolutions, int timeLimitMs,
   }
   return DLX_OK;
 }
-
-int dlx_clues_conflict(const char *puzzle81) {
-  std::string puzzle;
-  if (!readPuzzle(puzzle81, puzzle)) {
-    return 0;
-  }
-  sudoku::Grid grid = {};
-  if (!sudoku::parsePuzzle(puzzle, grid)) {
-    return 0;
-  }
-  return sudoku::cluesAreConsistent(grid) ? 0 : 1;
-}

@@ -316,10 +316,11 @@ public struct CorpusBrowserView: View {
     var pairs: [PuzzleKey: Int] = [:]
     var start = 0
     while start < missing.count {
+      guard !Task.isCancelled else { return }
       let end = min(start + 512, missing.count)
       let slice = Array(missing[start..<end])
       let values = await Task.detached(priority: .utility) { [corpus] in
-        slice.map { Solver.solve(corpus.puzzles[$0], maxSolutions: 1).iterations }
+        slice.map { Solver.solve(corpus.puzzles[$0], maxSolutions: 1).firstSolutionNodes }
       }.value
       for (offset, index) in slice.enumerated() {
         iterations[index] = values[offset]
@@ -362,7 +363,7 @@ public struct CorpusBrowserView: View {
     guard difficulty(for: index) == nil else { return }
     let puzzle = corpus.puzzles[index]
     let iterations = await Task.detached(priority: .utility) {
-      Solver.solve(puzzle, maxSolutions: 1).iterations
+      Solver.solve(puzzle, maxSolutions: 1).firstSolutionNodes
     }.value
     self.iterations[index] = iterations
     history?.cacheIterations(iterations, for: corpus.puzzleKey(at: index))

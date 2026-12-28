@@ -33,6 +33,7 @@ on the engine and on this corpus's distribution, not on how a person solves. The
 file also carries no puzzle id, human rating, symmetry or technique metadata.
 
 Uniqueness is a property of *this* file, not of the format: a user-opened corpus
-is not checked for it, and `Check`/`Hint` compare against the first solution the
-solver finds, so a different valid completion of an imported multi-solution
-puzzle is reported as wrong.
+is not checked for it. `Check` solves with a cap of two and refuses to judge a
+puzzle it finds a second solution for; `Hint` fills a cell from the first
+solution it finds, which can disagree with digits already entered on such a
+puzzle.

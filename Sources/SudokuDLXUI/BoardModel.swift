@@ -203,7 +203,7 @@ public final class BoardModel {
   public var browserCorpus: Corpus?
 
   public func openBundledCorpus() {
-    browserCorpus = CorpusLibrary.bundled()
+    browserCorpus = Self.bundledCorpus()
   }
 
   public var statusText: String {
@@ -361,7 +361,9 @@ public final class BoardModel {
   /// ran, and the node count comes from solving the puzzle's clues. Solving
   /// the finished grid instead would visit a single node and rate every
   /// hand-solved puzzle "very easy". The record is keyed by the puzzle's
-  /// clues, the same key the corpus browser reads.
+  /// clues, the same key the corpus browser reads. The rating is a short,
+  /// capped search: a puzzle that needs longer simply has no count yet, and the
+  /// browser fills that in when it is asked for.
   private func recordIfSolvedByHand() {
     guard grid.isSolved else { return }
     let seconds = handSolveTime()
@@ -372,7 +374,8 @@ public final class BoardModel {
     // A grid typed from scratch has no clues, so there is no puzzle to rate
     // and no identity worth storing the time under.
     guard clueGrid.clueCount > 0 else { return }
-    let iterations = Solver.solve(clueGrid, maxSolutions: 1).firstSolutionNodes
+    let report = Solver.solve(clueGrid, maxSolutions: 1, timeLimit: 0.25)
+    let iterations = report.firstSolutionNodes > 0 ? report.firstSolutionNodes : nil
     history.markSolved(clueGrid.digits, seconds: seconds, iterations: iterations)
   }
 
@@ -400,7 +403,10 @@ public final class BoardModel {
   }
 
   public func moveSelection(row: Int, column: Int) {
-    let current = selected ?? 0
+    guard let current = selected else {
+      selected = 0
+      return
+    }
     let newRow = min(8, max(0, (current / 9) + row))
     let newColumn = min(8, max(0, (current % 9) + column))
     selected = newRow * 9 + newColumn
@@ -738,9 +744,9 @@ public final class BoardModel {
     #if os(macOS)
       let pasteboard = NSPasteboard.general
       pasteboard.clearContents()
-      pasteboard.setString(board.digits, forType: .string)
+      pasteboard.setString(grid.digits, forType: .string)
     #else
-      UIPasteboard.general.string = board.digits
+      UIPasteboard.general.string = grid.digits
     #endif
   }
 
