@@ -87,7 +87,7 @@ extension Corpus {
   }
 
   private func record(at index: Int, _ history: CorpusHistory?) -> PuzzleRecord? {
-    history?.record(for: puzzles[index].digits)
+    history?.record(for: puzzleKey(at: index))
   }
 
   private func difficulty(

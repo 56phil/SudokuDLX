@@ -11,11 +11,16 @@ public struct Corpus: Identifiable, Sendable {
   /// The 81-digit form of each puzzle, kept once so a search does not rebuild
   /// the strings on every keystroke.
   private let digits: [String]
+  /// The history key of each puzzle, kept once so a row lookup or a sort
+  /// comparison does not rehash the 81-digit string.
+  private let keys: [PuzzleKey]
 
   public init(name: String, puzzles: [Grid]) {
     self.name = name
     self.puzzles = puzzles
-    self.digits = puzzles.map(\.digits)
+    let digits = puzzles.map(\.digits)
+    self.digits = digits
+    self.keys = digits.map(PuzzleKey.init(digits:))
   }
 
   public init?(name: String, text: String) {
@@ -35,6 +40,7 @@ public struct Corpus: Identifiable, Sendable {
     self.name = name
     self.puzzles = puzzles
     self.digits = digits
+    self.keys = digits.map(PuzzleKey.init(digits:))
   }
 
   public var count: Int { puzzles.count }
@@ -43,6 +49,11 @@ public struct Corpus: Identifiable, Sendable {
   /// over the corpus does not rebuild the strings.
   public func puzzleDigits(at index: Int) -> String {
     digits[index]
+  }
+
+  /// The history key of the puzzle at `index`.
+  public func puzzleKey(at index: Int) -> PuzzleKey {
+    keys[index]
   }
 
   /// Indices whose digits contain `query`, in file order.

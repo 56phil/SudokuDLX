@@ -120,7 +120,10 @@ public final class BoardModel {
     corpus: Corpus? = nil
   ) {
     self.defaults = defaults
-    self.history = history ?? CorpusHistory(defaults: defaults)
+    self.history =
+      history
+      ?? CorpusHistory(
+        directory: CorpusHistory.defaultDirectory(), legacyDefaults: defaults)
     self.corpus = corpus
     showsTimer = defaults.object(forKey: SettingsKey.showsTimer) as? Bool ?? true
     samples = Self.loadSamples()
@@ -255,6 +258,7 @@ public final class BoardModel {
   /// Stops the hand-solve clock and banks the time so far, so a night in the
   /// background does not count. Called when the app leaves the foreground.
   public func pauseHandTimer() {
+    history.flush()
     guard runningSince != nil else { return }
     bankedTime = handSolveTime()
     runningSince = nil
@@ -446,9 +450,8 @@ public final class BoardModel {
     var unplayed: [Int] = []
     var played: [Int] = []
     for index in available.puzzles.indices {
-      let digits = available.puzzleDigits(at: index)
-      guard digits != current else { continue }
-      if history.record(for: digits)?.lastLoaded == nil {
+      guard available.puzzleDigits(at: index) != current else { continue }
+      if history.record(for: available.puzzleKey(at: index))?.lastLoaded == nil {
         unplayed.append(index)
       } else {
         played.append(index)
