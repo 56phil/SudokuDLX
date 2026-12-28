@@ -63,6 +63,19 @@ final class CorpusTests: XCTestCase {
     }
   }
 
+  func testParseCountsSkippedLines() throws {
+    let text = """
+      # a comment
+
+      not a puzzle
+      000000000000472603030086000605000302014863075009000001502001000093600020067238040
+      000000012000000003002300400001800005060070800000009000008500000900040500470006000,solution
+      """
+    let corpus = try XCTUnwrap(Corpus(name: "skips", text: text))
+    XCTAssertEqual(corpus.count, 2)
+    XCTAssertEqual(corpus.skippedLines, 1, "only the unparseable entry counts as skipped")
+  }
+
   func testBundledCorpusIsShippedAndParses() throws {
     let corpus = try XCTUnwrap(CorpusLibrary.bundled())
     XCTAssertEqual(corpus.count, 7463)

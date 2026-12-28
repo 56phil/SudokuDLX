@@ -53,9 +53,9 @@ struct RootView: View {
         model.pauseHandTimer()
       }
     }
-    .onChange(of: model.statusText) { _, text in
-      guard UIAccessibility.isVoiceOverRunning else { return }
-      UIAccessibility.post(notification: .announcement, argument: text)
+    .onChange(of: model.announcement) { _, announcement in
+      guard UIAccessibility.isVoiceOverRunning, let announcement else { return }
+      UIAccessibility.post(notification: .announcement, argument: announcement.text)
     }
     .sensoryFeedback(.success, trigger: model.isCompleteByHand) { _, completed in completed }
     .sensoryFeedback(.warning, trigger: model.conflicts.count) { old, new in new > old }
@@ -127,13 +127,24 @@ struct RootView: View {
       allowsMultipleSelection: false
     ) { result in
       if case .success(let urls) = result, let url = urls.first {
-        model.browserCorpus = CorpusLibrary.load(contentsOf: url)
+        model.importCorpus(from: url)
       }
     }
     .sheet(item: $model.browserCorpus) { corpus in
       CorpusBrowserView(corpus: corpus, history: model.history) { grid in
         model.load(grid)
       }
+    }
+    .alert(
+      "Could not open puzzles",
+      isPresented: Binding(
+        get: { model.importFailure != nil },
+        set: { if !$0 { model.importFailure = nil } }
+      )
+    ) {
+      Button("OK", role: .cancel) { model.importFailure = nil }
+    } message: {
+      Text(model.importFailure ?? "")
     }
   }
 

@@ -8,6 +8,9 @@ public struct Corpus: Identifiable, Sendable {
   public let id = UUID()
   public let name: String
   public let puzzles: [Grid]
+  /// Lines that looked like entries but did not parse. Comments and blank
+  /// lines are not counted; an imported file can report this to the person.
+  public let skippedLines: Int
   /// The 81-digit form of each puzzle, kept once so a search does not rebuild
   /// the strings on every keystroke.
   private let digits: [String]
@@ -18,6 +21,7 @@ public struct Corpus: Identifiable, Sendable {
   public init(name: String, puzzles: [Grid]) {
     self.name = name
     self.puzzles = puzzles
+    self.skippedLines = 0
     let digits = puzzles.map(\.digits)
     self.digits = digits
     self.keys = digits.map(PuzzleKey.init(digits:))
@@ -26,19 +30,24 @@ public struct Corpus: Identifiable, Sendable {
   public init?(name: String, text: String) {
     var puzzles: [Grid] = []
     var digits: [String] = []
+    var skipped = 0
     puzzles.reserveCapacity(1024)
     digits.reserveCapacity(1024)
     for line in text.split(whereSeparator: \.isNewline) {
       let trimmed = line.trimmingCharacters(in: .whitespaces)
       guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { continue }
       let field = trimmed.split(separator: ",").first.map(String.init) ?? trimmed
-      guard let grid = Grid(digits: field) else { continue }
+      guard let grid = Grid(digits: field) else {
+        skipped += 1
+        continue
+      }
       puzzles.append(grid)
       digits.append(grid.digits)
     }
     guard !puzzles.isEmpty else { return nil }
     self.name = name
     self.puzzles = puzzles
+    self.skippedLines = skipped
     self.digits = digits
     self.keys = digits.map(PuzzleKey.init(digits:))
   }
