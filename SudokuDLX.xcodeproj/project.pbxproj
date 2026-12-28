@@ -1,0 +1,496 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		05030878695BEDEA65EB0CF6 /* SudokuDLXKit in Frameworks */ = {isa = PBXBuildFile; productRef = 8B93AA6C764B4C4629A20742 /* SudokuDLXKit */; };
+		07946F263B9F23BEA3EDA0FA /* SudokuDLXiOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6F73520F515505A42955E11 /* SudokuDLXiOSApp.swift */; };
+		20E6CD740495B51FCA1E4052 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1C4727962C3DF823F9FFEA5 /* RootView.swift */; };
+		27312499EE5BE54B8CD7333C /* SudokuDLXUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 917FEC247D5ED0314B1188EC /* SudokuDLXUITests.swift */; };
+		9A37A896F01EDA9E026887F8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D33D92CCCB86A7FD6BB43A54 /* Assets.xcassets */; };
+		C115A8E8E67816EF1F0DA321 /* SudokuDLXUI in Frameworks */ = {isa = PBXBuildFile; productRef = 38F83272B8F0B937E21D1611 /* SudokuDLXUI */; };
+		FD9B0443EDFDB464F0D9349B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 3048646772B456EE33A2DC35 /* PrivacyInfo.xcprivacy */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		E1B3AA9448B9067EB7492622 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D9240C19F5C634CBBBA77758 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 176CF7D2503F52115A8BB969;
+			remoteInfo = SudokuDLXiOS;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		1CFECE7FC2EB57C8D7075F9D /* Sudoku DLX.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "Sudoku DLX.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		3048646772B456EE33A2DC35 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		5219486AAF1446B098BB1F8D /* SudokuDLXiOSUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SudokuDLXiOSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		917FEC247D5ED0314B1188EC /* SudokuDLXUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuDLXUITests.swift; sourceTree = "<group>"; };
+		D33D92CCCB86A7FD6BB43A54 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		E1C4727962C3DF823F9FFEA5 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		F53B2C11EC6BB6C4713408D7 /* SudokuDLX */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SudokuDLX; path = .; sourceTree = SOURCE_ROOT; };
+		F6F73520F515505A42955E11 /* SudokuDLXiOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuDLXiOSApp.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B669C99218E1D8FC1826F6AA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C115A8E8E67816EF1F0DA321 /* SudokuDLXUI in Frameworks */,
+				05030878695BEDEA65EB0CF6 /* SudokuDLXKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		23CDBB84556D5448FECB11E9 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				FDAB5ACD21235864AEBC001A /* SudokuDLXiOS */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		423D218186BCA96330A846E7 = {
+			isa = PBXGroup;
+			children = (
+				60CE3D7CE14AA302350F90DD /* Packages */,
+				23CDBB84556D5448FECB11E9 /* Sources */,
+				5A9D365F56F65BF3ED84C3AD /* Tests */,
+				C92556A15C0AF40A72F7DECA /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5A9D365F56F65BF3ED84C3AD /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				CD814E70233E6FD5F67F4EB5 /* SudokuDLXiOSUITests */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		60CE3D7CE14AA302350F90DD /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				F53B2C11EC6BB6C4713408D7 /* SudokuDLX */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		C92556A15C0AF40A72F7DECA /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1CFECE7FC2EB57C8D7075F9D /* Sudoku DLX.app */,
+				5219486AAF1446B098BB1F8D /* SudokuDLXiOSUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		CD814E70233E6FD5F67F4EB5 /* SudokuDLXiOSUITests */ = {
+			isa = PBXGroup;
+			children = (
+				917FEC247D5ED0314B1188EC /* SudokuDLXUITests.swift */,
+			);
+			path = SudokuDLXiOSUITests;
+			sourceTree = "<group>";
+		};
+		FDAB5ACD21235864AEBC001A /* SudokuDLXiOS */ = {
+			isa = PBXGroup;
+			children = (
+				D33D92CCCB86A7FD6BB43A54 /* Assets.xcassets */,
+				3048646772B456EE33A2DC35 /* PrivacyInfo.xcprivacy */,
+				E1C4727962C3DF823F9FFEA5 /* RootView.swift */,
+				F6F73520F515505A42955E11 /* SudokuDLXiOSApp.swift */,
+			);
+			path = SudokuDLXiOS;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		176CF7D2503F52115A8BB969 /* SudokuDLXiOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BFAE956FEF9B7B81A0E5C0CB /* Build configuration list for PBXNativeTarget "SudokuDLXiOS" */;
+			buildPhases = (
+				EF51FEDF7C9053B9BB8DD051 /* Sources */,
+				714FC820F50041CD77E67BA9 /* Resources */,
+				B669C99218E1D8FC1826F6AA /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SudokuDLXiOS;
+			packageProductDependencies = (
+				38F83272B8F0B937E21D1611 /* SudokuDLXUI */,
+				8B93AA6C764B4C4629A20742 /* SudokuDLXKit */,
+			);
+			productName = SudokuDLXiOS;
+			productReference = 1CFECE7FC2EB57C8D7075F9D /* Sudoku DLX.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D5A1ED259205F1632526EB8F /* SudokuDLXiOSUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5201B2C7810718FA1C5A15D4 /* Build configuration list for PBXNativeTarget "SudokuDLXiOSUITests" */;
+			buildPhases = (
+				BEBB206595E3A4A15FCDE28B /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E2499333418152531578F884 /* PBXTargetDependency */,
+			);
+			name = SudokuDLXiOSUITests;
+			packageProductDependencies = (
+			);
+			productName = SudokuDLXiOSUITests;
+			productReference = 5219486AAF1446B098BB1F8D /* SudokuDLXiOSUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D9240C19F5C634CBBBA77758 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					176CF7D2503F52115A8BB969 = {
+						ProvisioningStyle = Automatic;
+					};
+					D5A1ED259205F1632526EB8F = {
+						TestTargetID = 176CF7D2503F52115A8BB969;
+					};
+				};
+			};
+			buildConfigurationList = 2078D314FF0BFB7C3F198CDE /* Build configuration list for PBXProject "SudokuDLX" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 423D218186BCA96330A846E7;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				E85A8D10A1005C2DA23966B2 /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C92556A15C0AF40A72F7DECA /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				176CF7D2503F52115A8BB969 /* SudokuDLXiOS */,
+				D5A1ED259205F1632526EB8F /* SudokuDLXiOSUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		714FC820F50041CD77E67BA9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9A37A896F01EDA9E026887F8 /* Assets.xcassets in Resources */,
+				FD9B0443EDFDB464F0D9349B /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		BEBB206595E3A4A15FCDE28B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				27312499EE5BE54B8CD7333C /* SudokuDLXUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EF51FEDF7C9053B9BB8DD051 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				20E6CD740495B51FCA1E4052 /* RootView.swift in Sources */,
+				07946F263B9F23BEA3EDA0FA /* SudokuDLXiOSApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E2499333418152531578F884 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 176CF7D2503F52115A8BB969 /* SudokuDLXiOS */;
+			targetProxy = E1B3AA9448B9067EB7492622 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		08A542F2C3A7D4BBF77780BA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.philhuffman.sudokudlx.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SudokuDLXiOS;
+			};
+			name = Debug;
+		};
+		4AA1961F40E6513507243978 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Sudoku DLX";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.puzzle-games";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.7.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.philhuffman.sudokudlx;
+				PRODUCT_NAME = "Sudoku DLX";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4E8044FFAA119CE541E4239F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Sudoku DLX";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.puzzle-games";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.7.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.philhuffman.sudokudlx;
+				PRODUCT_NAME = "Sudoku DLX";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		4EF85331D0EBA531F93E2C62 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.philhuffman.sudokudlx.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SudokuDLXiOS;
+			};
+			name = Release;
+		};
+		51D47E7F28D4F8565FAE7771 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		804227F14FDE665CBF635ACE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2078D314FF0BFB7C3F198CDE /* Build configuration list for PBXProject "SudokuDLX" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				51D47E7F28D4F8565FAE7771 /* Debug */,
+				804227F14FDE665CBF635ACE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5201B2C7810718FA1C5A15D4 /* Build configuration list for PBXNativeTarget "SudokuDLXiOSUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				08A542F2C3A7D4BBF77780BA /* Debug */,
+				4EF85331D0EBA531F93E2C62 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BFAE956FEF9B7B81A0E5C0CB /* Build configuration list for PBXNativeTarget "SudokuDLXiOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4AA1961F40E6513507243978 /* Debug */,
+				4E8044FFAA119CE541E4239F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		E85A8D10A1005C2DA23966B2 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		38F83272B8F0B937E21D1611 /* SudokuDLXUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SudokuDLXUI;
+		};
+		8B93AA6C764B4C4629A20742 /* SudokuDLXKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SudokuDLXKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = D9240C19F5C634CBBBA77758 /* Project object */;
+}

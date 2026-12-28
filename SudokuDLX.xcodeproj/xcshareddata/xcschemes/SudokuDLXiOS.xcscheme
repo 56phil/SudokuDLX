@@ -16,10 +16,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "7CEE5FCD9513CE7CA9BC5768"
+               BlueprintIdentifier = "176CF7D2503F52115A8BB969"
                BuildableName = "Sudoku DLX.app"
                BlueprintName = "SudokuDLXiOS"
-               ReferencedContainer = "container:SudokuDLXiOS.xcodeproj">
+               ReferencedContainer = "container:SudokuDLX.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -33,10 +33,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "7CEE5FCD9513CE7CA9BC5768"
+            BlueprintIdentifier = "176CF7D2503F52115A8BB969"
             BuildableName = "Sudoku DLX.app"
             BlueprintName = "SudokuDLXiOS"
-            ReferencedContainer = "container:SudokuDLXiOS.xcodeproj">
+            ReferencedContainer = "container:SudokuDLX.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -45,10 +45,10 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "E24716CC0710E361505874C4"
+               BlueprintIdentifier = "D5A1ED259205F1632526EB8F"
                BuildableName = "SudokuDLXiOSUITests.xctest"
                BlueprintName = "SudokuDLXiOSUITests"
-               ReferencedContainer = "container:SudokuDLXiOS.xcodeproj">
+               ReferencedContainer = "container:SudokuDLX.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -69,10 +69,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "7CEE5FCD9513CE7CA9BC5768"
+            BlueprintIdentifier = "176CF7D2503F52115A8BB969"
             BuildableName = "Sudoku DLX.app"
             BlueprintName = "SudokuDLXiOS"
-            ReferencedContainer = "container:SudokuDLXiOS.xcodeproj">
+            ReferencedContainer = "container:SudokuDLX.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
       <CommandLineArguments>
@@ -88,10 +88,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "7CEE5FCD9513CE7CA9BC5768"
+            BlueprintIdentifier = "176CF7D2503F52115A8BB969"
             BuildableName = "Sudoku DLX.app"
             BlueprintName = "SudokuDLXiOS"
-            ReferencedContainer = "container:SudokuDLXiOS.xcodeproj">
+            ReferencedContainer = "container:SudokuDLX.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
       <CommandLineArguments>
