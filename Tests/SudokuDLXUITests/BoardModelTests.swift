@@ -1,6 +1,7 @@
 import SudokuDLXKit
-import SudokuDLXUI
 import XCTest
+
+@testable import SudokuDLXUI
 
 @MainActor
 final class BoardModelTests: XCTestCase {
@@ -175,14 +176,15 @@ final class BoardModelTests: XCTestCase {
     model.enter(solution[blank])
     let handTime = try XCTUnwrap(model.handSolveSeconds)
     XCTAssertEqual(
-      try XCTUnwrap(model.history.record(for: solution.digits)).solveSeconds, handTime)
+      try XCTUnwrap(model.history.record(for: almost.digits)).solveSeconds, handTime)
 
     model.solve()
     try await waitForSolve(model)
 
-    let record = try XCTUnwrap(model.history.record(for: solution.digits))
+    let record = try XCTUnwrap(model.history.record(for: almost.digits))
     XCTAssertEqual(record.solveSeconds, handTime, "Solve must not overwrite the person's time")
-    XCTAssertNotNil(record.engineSeconds)
+    let engineRecord = try XCTUnwrap(model.history.record(for: solution.digits))
+    XCTAssertNotNil(engineRecord.engineSeconds)
   }
 
   func testCorrectingAGivenUpdatesThePuzzleIdentity() throws {
@@ -505,6 +507,100 @@ final class BoardModelTests: XCTestCase {
     model.selected = 0
     model.enter(8)
     XCTAssertNil(model.solveDetailText, "editing the grid should clear the last report")
+  }
+
+  func testAHandSolveKeepsThePuzzlesDifficulty() throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let grid = try puzzle()
+    let solution = try XCTUnwrap(Solver.solve(grid, maxSolutions: 1).solutions.first)
+    let blank = 40
+    var almost = solution
+    almost[blank] = 0
+    let expected = Solver.solve(almost, maxSolutions: 1).firstSolutionNodes
+    XCTAssertGreaterThan(expected, 1, "the fixture needs a real search to rate")
+
+    let model = makeModel(defaults)
+    model.load(almost)
+    model.enter(solution[blank])
+
+    let record = try XCTUnwrap(
+      model.history.record(for: almost.digits),
+      "the solve belongs to the puzzle, not to its completed grid")
+    XCTAssertEqual(record.iterations, expected)
+    XCTAssertEqual(record.difficulty, Difficulty(iterations: expected))
+  }
+
+  /// A search cut off at the time limit proves nothing about the answers it
+  /// missed, so it must not describe one answer as the only one.
+  func testATimedOutSearchNeverClaimsUniqueness() {
+    XCTAssertEqual(
+      BoardModel.solutionSummary(count: 1, limitUsed: 2, searchIncomplete: true),
+      "At least one solution")
+    XCTAssertEqual(
+      BoardModel.solutionSummary(count: 3, limitUsed: 10, searchIncomplete: true),
+      "3+ solutions")
+    XCTAssertEqual(
+      BoardModel.solutionSummary(count: 1, limitUsed: 2, searchIncomplete: false),
+      "Unique solution")
+    XCTAssertEqual(
+      BoardModel.solutionSummary(count: 3, limitUsed: 10, searchIncomplete: false),
+      "3 solutions")
+  }
+
+  func testErasingACompletedCellRestartsTheClock() throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let grid = try puzzle()
+    let solution = try XCTUnwrap(Solver.solve(grid, maxSolutions: 1).solutions.first)
+    let blank = 40
+    var almost = solution
+    almost[blank] = 0
+
+    let model = makeModel(defaults)
+    model.load(almost)
+    model.enter(solution[blank])
+    let finished = try XCTUnwrap(model.handSolveSeconds)
+    XCTAssertFalse(model.isTiming)
+
+    model.selected = blank
+    model.clearSelected()
+    XCTAssertFalse(model.grid.isSolved)
+    XCTAssertTrue(model.isTiming, "an unfinished grid must keep timing")
+    XCTAssertNil(model.handSolveSeconds, "the completion no longer stands")
+
+    model.enter(solution[blank])
+    let again = try XCTUnwrap(model.handSolveSeconds)
+    XCTAssertGreaterThanOrEqual(
+      again, finished, "the clock must run again instead of replaying the old time")
+  }
+
+  func testCheckAndHintNameContradictoryClues() async throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    model.load(try puzzle())
+
+    // Row 1 already ends in a 2; correcting the clue before it to 2 duplicates
+    // the digit in the row, so the clues contradict one another.
+    model.editingGivens = true
+    model.selected = 7
+    model.enter(2)
+    XCTAssertEqual(model.grid[7], 2)
+
+    model.selected = 0
+    model.enter(5)
+    model.checkDigits()
+    try await waitForAnalysis(model)
+    XCTAssertTrue(model.wrongCells.isEmpty)
+    XCTAssertEqual(model.statusText, "The clues contradict each other.")
+
+    model.selected = 1
+    model.hint()
+    try await waitForAnalysis(model)
+    XCTAssertEqual(
+      model.statusText, "The clues contradict each other; no hint available.")
+    XCTAssertEqual(model.grid[1], 0, "a hint must not fill a cell from dead clues")
   }
 
   // MARK: Drawing
