@@ -36,8 +36,7 @@ struct RootView: View {
               toggleNotes: { model.notesMode.toggle() },
               notesMode: model.notesMode,
               disabled: model.selected == nil)
-            analysisRow
-            solveButton
+            actionsRow
           }
         }
         .padding(16)
@@ -178,42 +177,51 @@ struct RootView: View {
     }
   }
 
-  private var analysisRow: some View {
+  /// Check, Hint and Solve share one row so the primary action cannot fall off
+  /// the bottom of the screen; the three labels split the width evenly and
+  /// shrink before truncating.
+  private var actionsRow: some View {
     HStack(spacing: 8) {
-      Spacer()
-
       Button {
         model.checkDigits()
       } label: {
         Label("Check", systemImage: "checkmark.circle")
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+          .frame(maxWidth: .infinity)
       }
       .disabled(!model.canCheck)
+
       Button {
         model.hint()
       } label: {
         Label("Hint", systemImage: "lightbulb")
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+          .frame(maxWidth: .infinity)
       }
       .disabled(!model.canHint)
+
+      Button {
+        model.solve()
+      } label: {
+        Group {
+          if model.isSolving {
+            ProgressView()
+          } else {
+            Label("Solve", systemImage: "play.fill")
+              .lineLimit(1)
+              .minimumScaleFactor(0.8)
+          }
+        }
+        .frame(maxWidth: .infinity)
+      }
+      .buttonStyle(.borderedProminent)
+      .disabled(model.isSolving)
     }
     .buttonStyle(.bordered)
-  }
-
-  private var solveButton: some View {
-    Button {
-      model.solve()
-    } label: {
-      Group {
-        if model.isSolving {
-          ProgressView()
-        } else {
-          Label("Solve", systemImage: "play.fill")
-        }
-      }
-      .font(.headline)
-      .frame(maxWidth: .infinity, minHeight: 44)
-    }
-    .buttonStyle(.borderedProminent)
-    .disabled(model.isSolving)
+    .controlSize(.small)
+    .frame(maxWidth: .infinity)
   }
 
   private var solutionNavigation: some View {
