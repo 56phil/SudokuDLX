@@ -437,10 +437,12 @@ final class SudokuDLXUITests: XCTestCase {
       "row should name a difficulty: \(label)")
   }
 
-  /// Sorting by solve time has to pull the only solved puzzle to the top, so the
-  /// test solves puzzle 2 — not puzzle 1, which already leads in corpus order —
-  /// and then expects row 1 first.
-  func testCorpusCanBeSortedBySolveTime() {
+  /// A *Solve* run records that the engine answered — a date and a node count —
+  /// but never a millisecond "best" time, so the puzzle must not lead a
+  /// fastest-solved sort and its row must not claim a best time. Ordering by a
+  /// human time is covered by the model and corpus tests, which can record one
+  /// without a fifty-tap hand solve.
+  func testEngineSolveIsNotABestTime() {
     let secondPuzzle =
       "000000000002009318408300726041200580089100003500090040000060491960810035000020000"
     let app = launchApp(puzzle: secondPuzzle)
@@ -465,10 +467,13 @@ final class SudokuDLXUITests: XCTestCase {
       NSPredicate(format: "identifier BEGINSWITH 'corpus-row-'"))
     XCTAssertGreaterThan(rows.count, 2)
     XCTAssertEqual(
-      rows.element(boundBy: 0).identifier, "corpus-row-1",
-      "the solved puzzle should lead once the list is sorted by solve time")
+      rows.element(boundBy: 0).identifier, "corpus-row-0",
+      "no person's time was recorded, so corpus order should hold")
+    XCTAssertFalse(
+      app.buttons["corpus-row-1"].label.contains("best time"),
+      app.buttons["corpus-row-1"].label)
 
-    // Reversing puts the last puzzle first, since nothing else has been solved.
+    // Reversing still turns the list end for end.
     app.buttons["Sort"].tap()
     app.buttons["Reverse order"].tap()
     XCTAssertEqual(

@@ -21,6 +21,18 @@ public struct SolveReport: Sendable {
   /// Search nodes visited when the first answer was recorded — the count the
   /// difficulty buckets are calibrated on. Zero when no answer was found.
   public let firstSolutionNodes: Int
+  /// Why the engine returned no usable report, when it failed instead of
+  /// answering. An empty `solutions` list only means "no solution" when this
+  /// is nil, the search was not cancelled, and it did not time out.
+  public let failure: Failure?
+
+  /// A failure the caller must report as an error, not as "no solution".
+  public enum Failure: Sendable, Equatable {
+    /// The digits handed to the engine were not a puzzle.
+    case malformedPuzzle
+    /// The engine reported a status this build does not know.
+    case engine
+  }
 
   public var count: Int { solutions.count }
 }
@@ -79,12 +91,13 @@ public enum Solver {
     if status == DLX_ERR_CONTRADICTORY {
       return SolveReport(
         solutions: [], elapsed: elapsed, timedOut: false, cancelled: false,
-        contradictoryClues: true, iterations: 0, firstSolutionNodes: 0)
+        contradictoryClues: true, iterations: 0, firstSolutionNodes: 0, failure: nil)
     }
     guard status == DLX_OK else {
       return SolveReport(
         solutions: [], elapsed: elapsed, timedOut: false, cancelled: false,
-        contradictoryClues: false, iterations: 0, firstSolutionNodes: 0)
+        contradictoryClues: false, iterations: 0, firstSolutionNodes: 0,
+        failure: status == DLX_ERR_MALFORMED ? .malformedPuzzle : .engine)
     }
 
     var solutions: [Grid] = []
@@ -104,7 +117,8 @@ public enum Solver {
       cancelled: cancelled != 0,
       contradictoryClues: false,
       iterations: Int(iterations),
-      firstSolutionNodes: Int(firstSolutionNodes))
+      firstSolutionNodes: Int(firstSolutionNodes),
+      failure: nil)
   }
 }
 

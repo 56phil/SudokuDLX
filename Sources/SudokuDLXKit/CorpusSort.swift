@@ -36,7 +36,8 @@ extension Corpus {
     iterations: [Int: Int] = [:],
     reversed: Bool = false
   ) -> [Int] {
-    let ordered = ordering(matching: query, sortedBy: sort, history: history, iterations: iterations)
+    let ordered = ordering(
+      matching: query, sortedBy: sort, history: history, iterations: iterations)
     return reversed ? ordered.reversed() : ordered
   }
 

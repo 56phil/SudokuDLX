@@ -33,6 +33,14 @@ final class BoardModelTests: XCTestCase {
     XCTAssertFalse(model.isChecking, "analysis did not finish")
   }
 
+  /// Waits for a solve started by `solve()` to land.
+  private func waitForSolve(_ model: BoardModel) async throws {
+    for _ in 0..<500 where model.isSolving {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    XCTAssertFalse(model.isSolving, "the solve did not finish")
+  }
+
   func testUndoRestoresWhatClearWiped() throws {
     let (defaults, name) = makeDefaults()
     defer { defaults.removePersistentDomain(forName: name) }
@@ -102,23 +110,105 @@ final class BoardModelTests: XCTestCase {
     XCTAssertTrue(second.isClue(8), "the puzzle's own clues stay clues")
   }
 
-  func testSolutionCountTextFollowsTheLimit() throws {
+  func testSolutionTextFollowsTheSearchNotThePicker() async throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+
+    // Platinum Blonde is unique, and a cap of two is enough to prove it.
+    model.load(try puzzle())
+    model.solutionLimit = 2
+    model.solve()
+    try await waitForSolve(model)
+    XCTAssertEqual(model.solutions.count, 1)
+    XCTAssertEqual(model.statusText, "Unique solution")
+
+    // A cap of one cannot tell one answer from many, so it must not claim
+    // uniqueness either.
+    model.load(Grid())
+    model.solutionLimit = 1
+    model.solve()
+    try await waitForSolve(model)
+    XCTAssertEqual(model.solutions.count, 1)
+    XCTAssertEqual(model.statusText, "At least one solution")
+
+    // And a later picker change must not rewrite what the search proved.
+    model.load(Grid())
+    model.solutionLimit = 2
+    model.solve()
+    try await waitForSolve(model)
+    XCTAssertEqual(model.statusText, "2+ solutions")
+    model.solutionLimit = 10
+    XCTAssertEqual(
+      model.statusText, "2+ solutions",
+      "the label must follow the cap that produced the answers")
+  }
+
+  func testAnEngineSolveDoesNotBecomeTheBestTime() async throws {
     let (defaults, name) = makeDefaults()
     defer { defaults.removePersistentDomain(forName: name) }
     let grid = try puzzle()
     let model = makeModel(defaults)
     model.load(grid)
 
-    model.solutions = [grid]
-    model.status = .solved
-    XCTAssertEqual(model.statusText, "Unique solution")
+    model.solve()
+    try await waitForSolve(model)
+    XCTAssertEqual(model.status, .solved)
 
-    model.solutions = [grid, grid]
-    model.solutionLimit = 2
-    XCTAssertEqual(model.statusText, "2+ solutions")
+    let record = try XCTUnwrap(model.history.record(for: grid.digits))
+    XCTAssertNotNil(record.lastSolved, "the puzzle should count as solved")
+    XCTAssertNil(record.solveSeconds, "a millisecond search is not a person's best time")
+    XCTAssertNotNil(record.engineSeconds)
+  }
 
-    model.solutionLimit = 10
-    XCTAssertEqual(model.statusText, "2 solutions")
+  func testAnEngineSolveKeepsThePersonsBestTime() async throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let grid = try puzzle()
+    let solution = try XCTUnwrap(Solver.solve(grid, maxSolutions: 1).solutions.first)
+    let blank = 40
+    var almost = solution
+    almost[blank] = 0
+
+    let model = makeModel(defaults)
+    model.load(almost)
+    model.enter(solution[blank])
+    let handTime = try XCTUnwrap(model.handSolveSeconds)
+    XCTAssertEqual(
+      try XCTUnwrap(model.history.record(for: solution.digits)).solveSeconds, handTime)
+
+    model.solve()
+    try await waitForSolve(model)
+
+    let record = try XCTUnwrap(model.history.record(for: solution.digits))
+    XCTAssertEqual(record.solveSeconds, handTime, "Solve must not overwrite the person's time")
+    XCTAssertNotNil(record.engineSeconds)
+  }
+
+  func testCorrectingAGivenUpdatesThePuzzleIdentity() throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let grid = try puzzle()
+    let model = makeModel(defaults)
+    model.load(grid)
+    let clue = 8
+    model.selected = clue
+    model.editingGivens = true
+
+    model.enter(3)
+    var corrected = grid
+    corrected[clue] = 3
+    XCTAssertEqual(model.puzzleDigits, corrected.digits, "the corrected clue is the puzzle now")
+    XCTAssertFalse(model.hasWork, "a corrected clue is not work a swap would lose")
+
+    model.undo()
+    XCTAssertEqual(model.puzzleDigits, grid.digits, "undo restores the puzzle's identity")
+
+    model.clearSelected()
+    var erased = grid
+    erased[clue] = 0
+    XCTAssertEqual(model.puzzleDigits, erased.digits, "an erased clue changes the puzzle too")
+    XCTAssertFalse(model.hasWork)
   }
 
   // MARK: Pencil marks
