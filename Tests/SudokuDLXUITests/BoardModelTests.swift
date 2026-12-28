@@ -392,6 +392,66 @@ final class BoardModelTests: XCTestCase {
     XCTAssertEqual(model.selected, 0, "the first arrow press only establishes a selection")
   }
 
+  func testCheckAnnouncesItsResultAndTypingDoesNot() async throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    model.load(try puzzle())
+    model.selected = 0
+
+    model.enter(5)
+    XCTAssertNil(model.announcement, "typing a digit must not announce anything")
+
+    model.checkDigits()
+    try await waitForAnalysis(model)
+    XCTAssertEqual(model.announcement?.text, "1 wrong digit.")
+    let firstID = try XCTUnwrap(model.announcement?.id)
+
+    model.checkDigits()
+    try await waitForAnalysis(model)
+    XCTAssertEqual(model.announcement?.text, "1 wrong digit.")
+    XCTAssertNotEqual(
+      model.announcement?.id, firstID, "the same result twice must still be announced")
+  }
+
+  func testSolveAnnouncesTheResult() async throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    model.load(try puzzle())
+    model.solutionLimit = 2
+
+    model.solve()
+    try await waitForSolve(model)
+    XCTAssertEqual(model.announcement?.text, "Unique solution")
+  }
+
+  func testImportReportsAFailureAndSkippedLines() throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("import-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    model.importCorpus(from: directory.appendingPathComponent("missing.txt"))
+    XCTAssertNil(model.browserCorpus)
+    XCTAssertNotNil(model.importFailure, "a file with no puzzles must be reported")
+
+    let file = directory.appendingPathComponent("puzzles.txt")
+    try """
+    # a comment
+    not a puzzle
+    000000000000472603030086000605000302014863075009000001502001000093600020067238040
+    """.write(to: file, atomically: true, encoding: .utf8)
+
+    model.importCorpus(from: file)
+    XCTAssertNil(model.importFailure)
+    XCTAssertEqual(model.browserCorpus?.count, 1)
+    XCTAssertEqual(model.browserCorpus?.skippedLines, 1)
+  }
+
   func testLoadSelectsTheFirstEmptyCell() throws {
     let (defaults, name) = makeDefaults()
     defer { defaults.removePersistentDomain(forName: name) }
@@ -437,6 +497,9 @@ final class BoardModelTests: XCTestCase {
     XCTAssertNotNil(model.handSolveSeconds)
     XCTAssertTrue(model.isCompleteByHand, "finishing the grid should offer the next one")
     XCTAssertTrue(model.statusText.hasPrefix("Solved in "), model.statusText)
+    XCTAssertTrue(
+      model.announcement?.text.hasPrefix("Solved in ") ?? false,
+      "finishing the grid should be announced")
 
     model.showsTimer = false
     XCTAssertEqual(model.statusText, "Solved", "a hidden timer should not leak the time")

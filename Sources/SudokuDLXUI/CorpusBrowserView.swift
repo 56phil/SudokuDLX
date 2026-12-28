@@ -254,9 +254,12 @@ public struct CorpusBrowserView: View {
   }
 
   private func headerText(for matched: [Int]) -> String {
-    query.isEmpty && filter == .all
+    let base =
+      query.isEmpty && filter == .all
       ? "\(corpus.count) puzzles"
       : "\(matched.count) of \(corpus.count) matching"
+    guard corpus.skippedLines > 0 else { return base }
+    return "\(base) · \(corpus.skippedLines) lines skipped"
   }
 
   // MARK: Difficulty and history

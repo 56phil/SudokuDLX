@@ -51,13 +51,24 @@ struct ContentView: View {
       allowsMultipleSelection: false
     ) { result in
       if case .success(let urls) = result, let url = urls.first {
-        model.browserCorpus = CorpusLibrary.load(contentsOf: url)
+        model.importCorpus(from: url)
       }
     }
     .sheet(item: $model.browserCorpus) { corpus in
       CorpusBrowserView(corpus: corpus, history: model.history) { grid in
         model.load(grid)
       }
+    }
+    .alert(
+      "Could not open puzzles",
+      isPresented: Binding(
+        get: { model.importFailure != nil },
+        set: { if !$0 { model.importFailure = nil } }
+      )
+    ) {
+      Button("OK", role: .cancel) { model.importFailure = nil }
+    } message: {
+      Text(model.importFailure ?? "")
     }
     .onChange(of: scenePhase) { _, phase in
       if phase == .active {
@@ -66,8 +77,8 @@ struct ContentView: View {
         model.pauseHandTimer()
       }
     }
-    .onChange(of: model.statusText) { _, text in
-      announce(text)
+    .onChange(of: model.announcement) { _, announcement in
+      if let announcement { announce(announcement.text) }
     }
   }
 

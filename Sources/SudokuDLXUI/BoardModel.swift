@@ -201,9 +201,37 @@ public final class BoardModel {
 
   /// The corpus sheet, so a menu command and a panel button can both open it.
   public var browserCorpus: Corpus?
+  /// Why the last puzzles file could not be opened, for the views to report.
+  public var importFailure: String?
 
   public func openBundledCorpus() {
     browserCorpus = Self.bundledCorpus()
+  }
+
+  /// Opens a puzzles file through the model so a failure is reportable. A file
+  /// that parses at all opens, even when some of its lines were skipped.
+  public func importCorpus(from url: URL) {
+    importFailure = nil
+    guard let corpus = CorpusLibrary.load(contentsOf: url) else {
+      importFailure = "No puzzles were found in \(url.lastPathComponent)."
+      return
+    }
+    browserCorpus = corpus
+  }
+
+  /// A message the views hand to the screen reader. The id makes an identical
+  /// message twice a distinct value, so a second check still announces.
+  public struct Announcement: Equatable, Sendable {
+    public let id: Int
+    public let text: String
+  }
+
+  public private(set) var announcement: Announcement?
+  private var announcementCount = 0
+
+  private func announce(_ text: String) {
+    announcementCount += 1
+    announcement = Announcement(id: announcementCount, text: text)
   }
 
   public var statusText: String {
@@ -370,6 +398,7 @@ public final class BoardModel {
     bankedTime = seconds
     runningSince = nil
     handSolveSeconds = seconds
+    announce(showsTimer ? "Solved in \(Self.clock(seconds))" : "Solved")
     let clueGrid = gridWithCluesOnly()
     // A grid typed from scratch has no clues, so there is no puzzle to rate
     // and no identity worth storing the time under.
@@ -543,6 +572,7 @@ public final class BoardModel {
       solutionSearchIncomplete = false
       showsSolution = false
       status = .failed
+      announce("The solver failed; no answer was read.")
       return
     }
     solutionNodes = report.firstSolutionNodes
@@ -555,8 +585,10 @@ public final class BoardModel {
     showsSolution = false
     if report.contradictoryClues {
       status = .contradictoryClues
+      announce("Contradictory clues: no solution.")
     } else if report.solutions.isEmpty {
       status = report.timedOut ? .timedOut : .noSolution
+      announce(report.timedOut ? "Search time limit reached." : "No solution.")
     } else {
       status = .solved
       // The difficulty buckets are calibrated on the search that found the
@@ -565,6 +597,7 @@ public final class BoardModel {
       // beside the person's best, never in place of it.
       history.markSolvedByEngine(
         grid.digits, seconds: report.elapsed, iterations: report.firstSolutionNodes)
+      announce(solvedSummary)
     }
   }
 
@@ -586,7 +619,7 @@ public final class BoardModel {
     let entered = grid.cells.indices.filter { !clues[$0] && grid[$0] != 0 }
     guard !entered.isEmpty else {
       wrongCells = []
-      checkSummary = "No digits entered yet."
+      setCheckSummary("No digits entered yet.")
       return
     }
 
@@ -614,30 +647,30 @@ public final class BoardModel {
     guard !report.cancelled else { return }
     if report.failure != nil {
       wrongCells = []
-      checkSummary = "The solver failed; nothing to check against."
+      setCheckSummary("The solver failed; nothing to check against.")
       return
     }
     if report.contradictoryClues {
       wrongCells = []
-      checkSummary = "The clues contradict each other."
+      setCheckSummary("The clues contradict each other.")
       return
     }
     if report.timedOut {
       // A partial search cannot prove uniqueness or judge a digit, so guessing
       // from the answers it found would mark correct digits as wrong.
       wrongCells = []
-      checkSummary = "Search time limit reached; nothing to check against."
+      setCheckSummary("Search time limit reached; nothing to check against.")
       return
     }
 
     if report.solutions.count > 1 {
       wrongCells = []
-      checkSummary = "Several solutions; nothing to check against."
+      setCheckSummary("Several solutions; nothing to check against.")
       return
     }
     guard let solution = report.solutions.first else {
       wrongCells = []
-      checkSummary = "No solution for these clues."
+      setCheckSummary("No solution for these clues.")
       return
     }
 
@@ -647,10 +680,18 @@ public final class BoardModel {
     }
     wrongCells = wrong
     if wrong.isEmpty {
-      checkSummary = "All entered digits are correct."
+      setCheckSummary("All entered digits are correct.")
     } else {
-      checkSummary = wrong.count == 1 ? "1 wrong digit." : "\(wrong.count) wrong digits."
+      setCheckSummary(wrong.count == 1 ? "1 wrong digit." : "\(wrong.count) wrong digits.")
     }
+  }
+
+  /// Sets a check or hint outcome and hands the same text to the screen
+  /// reader; only these outcomes and solve results are announced, not the
+  /// per-keystroke clue counts.
+  private func setCheckSummary(_ text: String) {
+    checkSummary = text
+    announce(text)
   }
 
   /// Fills the selected empty cell with one solution digit, as an undoable
@@ -685,18 +726,18 @@ public final class BoardModel {
     isChecking = false
     guard !report.cancelled, grid == puzzle, grid[index] == 0 else { return }
     if report.failure != nil {
-      checkSummary = "The solver failed; no hint available."
+      setCheckSummary("The solver failed; no hint available.")
       return
     }
     if report.contradictoryClues {
-      checkSummary = "The clues contradict each other; no hint available."
+      setCheckSummary("The clues contradict each other; no hint available.")
       return
     }
     guard let solution = report.solutions.first else {
-      checkSummary =
+      setCheckSummary(
         report.timedOut
-        ? "Search time limit reached; no hint available."
-        : "No solution for these clues; no hint available."
+          ? "Search time limit reached; no hint available."
+          : "No solution for these clues; no hint available.")
       return
     }
     pushUndo()
@@ -704,6 +745,7 @@ public final class BoardModel {
     candidates[index] = 0
     clues[index] = false
     sampleName = nil
+    announce("Hint: \(solution[index]) in row \(index / 9 + 1), column \(index % 9 + 1).")
     invalidateSolutions()
     recordIfSolvedByHand()
     persist()
