@@ -381,6 +381,17 @@ final class BoardModelTests: XCTestCase {
       "a relaunch should keep the sample's name instead of calling it untitled")
   }
 
+  func testArrowFromNoSelectionSelectsTheFirstCell() throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    model.load(try puzzle())
+    model.selected = nil
+
+    model.moveSelection(row: 1, column: 0)
+    XCTAssertEqual(model.selected, 0, "the first arrow press only establishes a selection")
+  }
+
   func testLoadSelectsTheFirstEmptyCell() throws {
     let (defaults, name) = makeDefaults()
     defer { defaults.removePersistentDomain(forName: name) }

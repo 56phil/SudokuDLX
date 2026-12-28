@@ -209,6 +209,45 @@ final class HistoryTests: XCTestCase {
     XCTAssertEqual(size, 12 + 100 * 20, "16-byte key + 4-byte count per rating")
   }
 
+  func testASolveWithoutACountKeepsTheKnownDifficulty() throws {
+    let defaults = try makeDefaults()
+    let directory = makeDirectory()
+    defer { cleanUp(directory, defaults) }
+    let history = makeHistory(directory, defaults)
+    let digits = String(repeating: "0", count: 80) + "1"
+
+    history.markSolved(digits, seconds: 3, iterations: 700)
+    history.markSolved(digits, seconds: 4, iterations: nil)
+
+    let record = try XCTUnwrap(history.record(for: digits))
+    XCTAssertEqual(record.iterations, 700, "an unrated solve must not erase the difficulty")
+    XCTAssertEqual(record.solveSeconds, 3, "the best time still follows the latest solve")
+  }
+
+  func testAFailedMigrationKeepsTheLegacyBlob() throws {
+    let defaults = try makeDefaults()
+    let directory = makeDirectory()
+    defer { cleanUp(directory, defaults) }
+    let digits = String(repeating: "0", count: 80) + "2"
+    let legacy = [digits: PuzzleRecord(solveSeconds: 12, iterations: 30)]
+    defaults.set(try JSONEncoder().encode(legacy), forKey: CorpusHistory.Key.storage)
+
+    // A file where the store's directory should be: every write fails.
+    try Data("blocker".utf8).write(to: directory)
+    let blocked = makeHistory(directory, defaults)
+    XCTAssertEqual(blocked.record(for: digits)?.solveSeconds, 12)
+    XCTAssertNotNil(
+      defaults.data(forKey: CorpusHistory.Key.storage),
+      "a failed write must leave the only copy of the data in place")
+
+    try FileManager.default.removeItem(at: directory)
+    let retried = makeHistory(directory, defaults)
+    XCTAssertEqual(retried.record(for: digits)?.solveSeconds, 12)
+    XCTAssertNil(
+      defaults.data(forKey: CorpusHistory.Key.storage),
+      "a successful migration removes the legacy blob")
+  }
+
   func testCorruptRatingsFileIsIgnoredAndReplaced() throws {
     let defaults = try makeDefaults()
     let directory = makeDirectory()

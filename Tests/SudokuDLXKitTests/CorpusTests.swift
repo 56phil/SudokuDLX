@@ -54,6 +54,15 @@ final class CorpusTests: XCTestCase {
     XCTAssertEqual(corpus.indices(matching: "platinum"), [])
   }
 
+  func testBundledCorpusKeysMatchTheirDigits() throws {
+    let corpus = try XCTUnwrap(CorpusLibrary.bundled())
+    for index in corpus.puzzles.indices {
+      XCTAssertEqual(
+        corpus.puzzleKey(at: index), PuzzleKey(digits: corpus.puzzleDigits(at: index)),
+        "the key at \(index) must be the digest of its digits")
+    }
+  }
+
   func testBundledCorpusIsShippedAndParses() throws {
     let corpus = try XCTUnwrap(CorpusLibrary.bundled())
     XCTAssertEqual(corpus.count, 7463)

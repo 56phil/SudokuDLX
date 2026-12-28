@@ -107,21 +107,24 @@ public final class CorpusHistory {
   }
 
   /// Records a solve, keeping the best time seen so far for the puzzle while
-  /// taking the difficulty and timestamps from the latest one.
+  /// taking the difficulty and timestamps from the latest one. A nil count
+  /// leaves any known difficulty alone.
   @discardableResult
   public func markSolved(
     _ digits: String,
     seconds: TimeInterval,
-    iterations: Int,
+    iterations: Int?,
     at date: Date = .now
   ) -> PuzzleRecord {
     let key = PuzzleKey(digits: digits)
     var record = records[key] ?? PuzzleRecord()
     record.lastSolved = date
-    record.iterations = iterations
+    if let iterations {
+      record.iterations = iterations
+      remember(iterations, for: key)
+    }
     record.solveSeconds = min(record.solveSeconds ?? seconds, seconds)
     records[key] = record
-    remember(iterations, for: key)
     writeHistory()
     return self.record(for: key) ?? record
   }
@@ -217,18 +220,20 @@ public final class CorpusHistory {
     ratingsDirty = true
   }
 
-  private func writeHistory() {
+  @discardableResult
+  private func writeHistory() -> Bool {
     var storage: [String: PuzzleRecord] = [:]
     storage.reserveCapacity(records.count)
     for (key, record) in records {
       storage[key.storageString] = record
     }
-    guard let data = try? JSONEncoder().encode(storage) else { return }
+    guard let data = try? JSONEncoder().encode(storage) else { return false }
     createDirectory()
-    try? data.write(to: historyURL, options: .atomic)
+    return (try? data.write(to: historyURL, options: .atomic)) != nil
   }
 
-  private func writeRatings() {
+  @discardableResult
+  private func writeRatings() -> Bool {
     let ordered = ratings.sorted { left, right in
       left.key.high == right.key.high
         ? left.key.low < right.key.low
@@ -245,7 +250,7 @@ public final class CorpusHistory {
           UInt32(bitPattern: Int32(clamping: iterations))))
     }
     createDirectory()
-    try? data.write(to: ratingsURL, options: .atomic)
+    return (try? data.write(to: ratingsURL, options: .atomic)) != nil
   }
 
   private func createDirectory() {
@@ -299,10 +304,13 @@ public final class CorpusHistory {
         records[key] = record
       }
     }
-    ratingsDirty = true
-    writeHistory()
-    flush()
-    defaults.removeObject(forKey: Key.storage)
+    let wroteHistory = writeHistory()
+    let wroteRatings = writeRatings()
+    ratingsDirty = !wroteRatings
+    // A failed write must not drop the only copy of the data.
+    if wroteHistory && wroteRatings {
+      defaults.removeObject(forKey: Key.storage)
+    }
   }
 
   /// Before engine solves kept their own time, a *Solve* wrote its millisecond

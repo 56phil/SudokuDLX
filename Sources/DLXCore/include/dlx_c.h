@@ -41,9 +41,6 @@ int dlx_solve_puzzle(const char *puzzle81, int maxSolutions, int timeLimitMs,
                      unsigned long long *iterations,
                      unsigned long long *firstSolutionNodes);
 
-// Returns 1 when a value is repeated in a row, column or box.
-int dlx_clues_conflict(const char *puzzle81);
-
 #ifdef __cplusplus
 }
 #endif
