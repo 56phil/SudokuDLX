@@ -4,14 +4,14 @@ import XCTest
 final class HistoryTests: XCTestCase {
   func testDifficultyBuckets() {
     XCTAssertEqual(Difficulty(iterations: 0), .veryEasy)
-    XCTAssertEqual(Difficulty(iterations: 40), .veryEasy)
-    XCTAssertEqual(Difficulty(iterations: 41), .easy)
-    XCTAssertEqual(Difficulty(iterations: 45), .easy)
-    XCTAssertEqual(Difficulty(iterations: 46), .medium)
-    XCTAssertEqual(Difficulty(iterations: 50), .medium)
-    XCTAssertEqual(Difficulty(iterations: 51), .difficult)
-    XCTAssertEqual(Difficulty(iterations: 100), .difficult)
-    XCTAssertEqual(Difficulty(iterations: 101), .veryDifficult)
+    XCTAssertEqual(Difficulty(iterations: 35), .veryEasy)
+    XCTAssertEqual(Difficulty(iterations: 36), .easy)
+    XCTAssertEqual(Difficulty(iterations: 43), .easy)
+    XCTAssertEqual(Difficulty(iterations: 44), .medium)
+    XCTAssertEqual(Difficulty(iterations: 55), .medium)
+    XCTAssertEqual(Difficulty(iterations: 56), .difficult)
+    XCTAssertEqual(Difficulty(iterations: 300), .difficult)
+    XCTAssertEqual(Difficulty(iterations: 301), .veryDifficult)
     XCTAssertEqual(Difficulty(iterations: 100_000), .veryDifficult)
   }
 
@@ -53,7 +53,7 @@ final class HistoryTests: XCTestCase {
     history.markSolved(digits, seconds: 30, iterations: 40, at: solved.addingTimeInterval(60))
     let updated = try XCTUnwrap(history.record(for: digits))
     XCTAssertEqual(updated.solveSeconds, 12.5, "the best time should be kept")
-    XCTAssertEqual(updated.difficulty, .veryEasy, "the difficulty follows the latest solve")
+    XCTAssertEqual(updated.difficulty, .easy, "the difficulty follows the latest solve")
     XCTAssertEqual(updated.lastSolved, solved.addingTimeInterval(60))
 
     // A fresh store reads the same records back.

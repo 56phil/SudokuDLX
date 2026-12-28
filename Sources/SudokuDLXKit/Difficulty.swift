@@ -2,16 +2,17 @@ import Foundation
 
 /// How hard a puzzle is to crack, read off the number of search nodes the
 /// dancing-links solver visits for its first solution. The cut-offs come from
-/// measuring the bundled corpus (7,463 puzzles, solved once each) and sit close
-/// to its quintiles, so the five levels hold comparable numbers of puzzles:
+/// measuring the bundled corpus (7,463 puzzles, solved once each) and are the
+/// quantiles of a normal distribution split into five bins: the extremes stay
+/// near 512 puzzles and the middle carries the mass.
 ///
 /// | nodes | puzzles |
 /// | --- | --- |
-/// | ≤ 40 | 20 % |
-/// | 41…45 | 21 % |
-/// | 46…50 | 20 % |
-/// | 51…100 | 20 % |
-/// | > 100 | 19 % |
+/// | ≤ 35 | 8 % |
+/// | 36…43 | 24 % |
+/// | 44…55 | 37 % |
+/// | 56…300 | 23 % |
+/// | > 300 | 7 % |
 ///
 /// Node counts are a property of the solver, not of a person's reasoning, so
 /// this is a proxy: it ranks the corpus sensibly but says nothing about how
@@ -25,10 +26,10 @@ public enum Difficulty: Int, CaseIterable, Sendable, Codable, Comparable {
   case difficult = 4
   case veryDifficult = 5
 
-  public static let veryEasyLimit = 40
-  public static let easyLimit = 45
-  public static let mediumLimit = 50
-  public static let difficultLimit = 100
+  public static let veryEasyLimit = 35
+  public static let easyLimit = 43
+  public static let mediumLimit = 55
+  public static let difficultLimit = 300
 
   public init(iterations: Int) {
     switch iterations {
