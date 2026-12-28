@@ -433,7 +433,9 @@ final class SudokuDLXUITests: XCTestCase {
     let label = row.label
     XCTAssertTrue(label.contains("last solved"), label)
     XCTAssertTrue(
-      ["Easy", "Difficult", "Very difficult"].contains { label.contains($0) },
+      ["Very easy", "Easy", "Medium", "Difficult", "Very difficult"].contains {
+        label.contains($0)
+      },
       "row should name a difficulty: \(label)")
   }
 

@@ -98,7 +98,7 @@ final class CorpusSortTests: XCTestCase {
     defaults.removePersistentDomain(forName: "sort-tests")
     let history = CorpusHistory(defaults: defaults)
 
-    history.cacheIterations([puzzles[0]: 10, puzzles[1]: 200])
+    history.cacheIterations([puzzles[0]: 10, puzzles[1]: 60])
     XCTAssertEqual(history.record(for: puzzles[0])?.iterations, 10)
     XCTAssertEqual(history.record(for: puzzles[1])?.difficulty, .difficult)
 

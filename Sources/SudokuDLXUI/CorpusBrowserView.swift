@@ -290,7 +290,9 @@ public struct CorpusBrowserView: View {
 
   private func color(for difficulty: Difficulty?) -> Color {
     switch difficulty {
+    case .veryEasy: .teal
     case .easy: .green
+    case .medium: .yellow
     case .difficult: .orange
     case .veryDifficult: .red
     case nil: .secondary
