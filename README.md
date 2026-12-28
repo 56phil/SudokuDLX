@@ -70,21 +70,24 @@ SwiftUI.
   The list can be filtered to **unsolved**, **in progress** or **solved**
   puzzles. Any puzzle file can be opened the same way: 81-digit lines,
   `puzzle,solution` lines, or a results file with `#` markers.
-- Each corpus row also carries its history: **difficulty 1–3** from the number
-  of search nodes the engine visits for the first solution (≤ 50 nodes easy,
-  ≤ 400 difficult, above that very difficult — the cut-offs come from measuring
-  the shipped corpus), the date it was last **opened** and **solved**, and your
-  **best** time. That best is the hand-solve clock only: tapping *Solve* records
-  that the engine answered, the date and the node count, but never a
-  millisecond "time" to beat. The list sorts by corpus order, difficulty,
-  recently opened, recently solved or fastest solved; choosing difficulty rates
-  the whole corpus once (about a third of a second) and caches the node counts,
-  showing how far the rating has got, so the order is complete rather than
-  limited to what you have played. Every matching puzzle is listed — the list
-  virtualises, so the hard end of the corpus is reachable by scrolling. On a
-  Mac the browser puts its search field, filter and sort pop-up above the list;
-  on iOS the sort and filter controls sit in the sheet's toolbar and search is
-  the standard search bar.
+- Each corpus row also carries its history: **difficulty 1–5** from the number
+  of search nodes the engine visits for the first solution — very easy ≤ 40,
+  easy 41–45, medium 46–50, difficult 51–100, very difficult above 100. The
+  cut-offs are the corpus's own quintiles, measured on the shipped 7,463
+  puzzles, so the levels hold 20 / 21 / 20 / 20 / 19 % of it, and they are
+  derived from the stored node count, so moving one re-labels existing history
+  without a migration. Also on the row: the date it was last **opened** and
+  **solved**, and your **best** time. That best is the hand-solve clock only:
+  tapping *Solve* records that the engine answered, the date and the node
+  count, but never a millisecond "time" to beat. The list sorts by corpus
+  order, difficulty, recently opened, recently solved or fastest solved;
+  choosing difficulty rates the whole corpus once (about a third of a second)
+  and caches the node counts, showing how far the rating has got, so the order
+  is complete rather than limited to what you have played. Every matching
+  puzzle is listed — the list virtualises, so the hard end of the corpus is
+  reachable by scrolling. On a Mac the browser puts its search field, filter
+  and sort pop-up above the list; on iOS the sort and filter controls sit in
+  the sheet's toolbar and search is the standard search bar.
 
 ## Build and run
 

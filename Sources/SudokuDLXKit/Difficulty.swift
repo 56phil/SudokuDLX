@@ -2,29 +2,42 @@ import Foundation
 
 /// How hard a puzzle is to crack, read off the number of search nodes the
 /// dancing-links solver visits for its first solution. The cut-offs come from
-/// measuring the bundled corpus (7,463 puzzles, solved once each):
+/// measuring the bundled corpus (7,463 puzzles, solved once each) and sit close
+/// to its quintiles, so the five levels hold comparable numbers of puzzles:
 ///
 /// | nodes | puzzles |
 /// | --- | --- |
-/// | ≤ 50 | 61 % |
-/// | 51…400 | 34 % |
-/// | > 400 | 5 % |
+/// | ≤ 40 | 20 % |
+/// | 41…45 | 21 % |
+/// | 46…50 | 20 % |
+/// | 51…100 | 20 % |
+/// | > 100 | 19 % |
 ///
 /// Node counts are a property of the solver, not of a person's reasoning, so
 /// this is a proxy: it ranks the corpus sensibly but says nothing about how
-/// long someone would take.
+/// long someone would take. The bucket is recomputed from the node count on
+/// every read, so changing a cut-off re-labels existing history without a
+/// migration.
 public enum Difficulty: Int, CaseIterable, Sendable, Codable, Comparable {
-  case easy = 1
-  case difficult = 2
-  case veryDifficult = 3
+  case veryEasy = 1
+  case easy = 2
+  case medium = 3
+  case difficult = 4
+  case veryDifficult = 5
 
-  public static let easyLimit = 50
-  public static let difficultLimit = 400
+  public static let veryEasyLimit = 40
+  public static let easyLimit = 45
+  public static let mediumLimit = 50
+  public static let difficultLimit = 100
 
   public init(iterations: Int) {
     switch iterations {
+    case ...Difficulty.veryEasyLimit:
+      self = .veryEasy
     case ...Difficulty.easyLimit:
       self = .easy
+    case ...Difficulty.mediumLimit:
+      self = .medium
     case ...Difficulty.difficultLimit:
       self = .difficult
     default:
@@ -34,14 +47,13 @@ public enum Difficulty: Int, CaseIterable, Sendable, Codable, Comparable {
 
   public var title: String {
     switch self {
+    case .veryEasy: "Very easy"
     case .easy: "Easy"
+    case .medium: "Medium"
     case .difficult: "Difficult"
     case .veryDifficult: "Very difficult"
     }
   }
-
-  /// The level's number, for the compact badge in the corpus list.
-  public var level: Int { rawValue }
 
   public static func < (lhs: Difficulty, rhs: Difficulty) -> Bool {
     lhs.rawValue < rhs.rawValue
