@@ -2,6 +2,26 @@ import SudokuDLXKit
 import XCTest
 
 final class HistoryTests: XCTestCase {
+  private func makeDefaults() throws -> UserDefaults {
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: "history-tests"))
+    defaults.removePersistentDomain(forName: "history-tests")
+    return defaults
+  }
+
+  private func makeDirectory() -> URL {
+    FileManager.default.temporaryDirectory
+      .appendingPathComponent("history-tests-\(UUID().uuidString)", isDirectory: true)
+  }
+
+  private func makeHistory(_ directory: URL, _ defaults: UserDefaults) -> CorpusHistory {
+    CorpusHistory(directory: directory, legacyDefaults: defaults)
+  }
+
+  private func cleanUp(_ directory: URL, _ defaults: UserDefaults) {
+    defaults.removePersistentDomain(forName: "history-tests")
+    try? FileManager.default.removeItem(at: directory)
+  }
+
   func testDifficultyBuckets() {
     XCTAssertEqual(Difficulty(iterations: 0), .veryEasy)
     XCTAssertEqual(Difficulty(iterations: 35), .veryEasy)
@@ -31,9 +51,10 @@ final class HistoryTests: XCTestCase {
   }
 
   func testHistoryRemembersLoadsAndSolves() throws {
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: "history-tests"))
-    defaults.removePersistentDomain(forName: "history-tests")
-    let history = CorpusHistory(defaults: defaults)
+    let defaults = try makeDefaults()
+    let directory = makeDirectory()
+    defer { cleanUp(directory, defaults) }
+    let history = makeHistory(directory, defaults)
     let digits = String(repeating: "0", count: 80) + "1"
 
     XCTAssertNil(history.record(for: digits))
@@ -57,29 +78,27 @@ final class HistoryTests: XCTestCase {
     XCTAssertEqual(updated.lastSolved, solved.addingTimeInterval(60))
 
     // A fresh store reads the same records back.
-    let reloaded = CorpusHistory(defaults: defaults)
+    let reloaded = makeHistory(directory, defaults)
     XCTAssertEqual(reloaded.record(for: digits), updated)
-
-    defaults.removePersistentDomain(forName: "history-tests")
   }
 
   func testIterationCacheDoesNotOverwriteASolve() throws {
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: "history-tests"))
-    defaults.removePersistentDomain(forName: "history-tests")
-    let history = CorpusHistory(defaults: defaults)
+    let defaults = try makeDefaults()
+    let directory = makeDirectory()
+    defer { cleanUp(directory, defaults) }
+    let history = makeHistory(directory, defaults)
     let digits = String(repeating: "0", count: 80) + "2"
 
     history.markSolved(digits, seconds: 3, iterations: 700)
     history.cacheIterations(5, for: digits)
     XCTAssertEqual(history.record(for: digits)?.iterations, 700)
-
-    defaults.removePersistentDomain(forName: "history-tests")
   }
 
   func testAnEngineSolveDoesNotBecomeTheBestTime() throws {
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: "history-tests"))
-    defaults.removePersistentDomain(forName: "history-tests")
-    let history = CorpusHistory(defaults: defaults)
+    let defaults = try makeDefaults()
+    let directory = makeDirectory()
+    defer { cleanUp(directory, defaults) }
+    let history = makeHistory(directory, defaults)
     let digits = String(repeating: "0", count: 80) + "3"
 
     history.markSolved(digits, seconds: 312, iterations: 900)
@@ -90,26 +109,119 @@ final class HistoryTests: XCTestCase {
     XCTAssertEqual(try XCTUnwrap(record.engineSeconds), 0.002, accuracy: 1e-9)
     XCTAssertEqual(record.difficulty, .veryEasy, "the node count still follows the latest solve")
     XCTAssertNotNil(record.lastSolved)
-
-    defaults.removePersistentDomain(forName: "history-tests")
   }
 
   /// A store written before engine times had their own field carries the
-  /// engine's milliseconds as the person's best time; loading it moves them.
+  /// engine's milliseconds as the person's best time; loading it moves them,
+  /// then the legacy blob is replaced by the two files.
   func testLegacyEngineTimingsLeaveTheBestTime() throws {
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: "history-tests"))
-    defaults.removePersistentDomain(forName: "history-tests")
+    let defaults = try makeDefaults()
+    let directory = makeDirectory()
+    defer { cleanUp(directory, defaults) }
     let digits = String(repeating: "0", count: 80) + "4"
     let legacy = [
       digits: PuzzleRecord(lastSolved: Date(), solveSeconds: 0.004, iterations: 12)
     ]
     defaults.set(try JSONEncoder().encode(legacy), forKey: CorpusHistory.Key.storage)
 
-    let record = try XCTUnwrap(CorpusHistory(defaults: defaults).record(for: digits))
+    let record = try XCTUnwrap(makeHistory(directory, defaults).record(for: digits))
     XCTAssertNil(record.solveSeconds)
     XCTAssertEqual(try XCTUnwrap(record.engineSeconds), 0.004, accuracy: 1e-9)
     XCTAssertEqual(record.iterations, 12, "the cached difficulty must survive the move")
+    XCTAssertNil(
+      defaults.data(forKey: CorpusHistory.Key.storage),
+      "the migrated blob must not be read a second time")
+  }
 
-    defaults.removePersistentDomain(forName: "history-tests")
+  func testRatingsLiveInTheirOwnFileAndSurviveARelaunch() throws {
+    let defaults = try makeDefaults()
+    let directory = makeDirectory()
+    defer { cleanUp(directory, defaults) }
+    let history = makeHistory(directory, defaults)
+    let first = String(repeating: "0", count: 80) + "5"
+    let second = String(repeating: "0", count: 80) + "6"
+
+    history.cacheIterations(11, for: first)
+    history.cacheIterations([second: 700])
+    XCTAssertNil(history.record(for: first)?.lastLoaded)
+    XCTAssertEqual(history.count, 0, "a cached rating alone is not personal history")
+    history.flush()
+
+    let ratings = directory.appendingPathComponent(CorpusHistory.Key.ratingsFile)
+    let file = directory.appendingPathComponent(CorpusHistory.Key.historyFile)
+    XCTAssertTrue(FileManager.default.fileExists(atPath: ratings.path))
+    XCTAssertFalse(
+      FileManager.default.fileExists(atPath: file.path),
+      "ratings must not drag an empty history file along")
+
+    let reloaded = makeHistory(directory, defaults)
+    XCTAssertEqual(reloaded.record(for: first)?.iterations, 11)
+    XCTAssertEqual(reloaded.record(for: second)?.difficulty, .veryDifficult)
+    XCTAssertEqual(reloaded.count, 0)
+  }
+
+  func testLegacyBlobIsSplitIntoHistoryAndRatings() throws {
+    let defaults = try makeDefaults()
+    let directory = makeDirectory()
+    defer { cleanUp(directory, defaults) }
+    let played = String(repeating: "0", count: 80) + "7"
+    let rated = String(repeating: "0", count: 80) + "8"
+    let junk = "not-a-puzzle"
+    let loaded = Date(timeIntervalSince1970: 1_800_000_000)
+    let legacy = [
+      played: PuzzleRecord(lastLoaded: loaded, solveSeconds: 12, iterations: 30),
+      rated: PuzzleRecord(iterations: 900),
+      junk: PuzzleRecord(iterations: 5),
+    ]
+    defaults.set(try JSONEncoder().encode(legacy), forKey: CorpusHistory.Key.storage)
+
+    let history = makeHistory(directory, defaults)
+    XCTAssertEqual(history.count, 1, "only the played puzzle is personal history")
+    XCTAssertEqual(history.record(for: played)?.solveSeconds, 12)
+    XCTAssertEqual(history.record(for: played)?.lastLoaded, loaded)
+    XCTAssertEqual(history.record(for: played)?.iterations, 30)
+    XCTAssertEqual(history.record(for: rated)?.iterations, 900)
+    XCTAssertNil(history.record(for: rated)?.lastLoaded, "a rating-only record stays anonymous")
+    XCTAssertNil(history.record(for: junk), "an unparseable legacy key is dropped")
+    XCTAssertNil(defaults.data(forKey: CorpusHistory.Key.storage))
+
+    let historyData = try Data(
+      contentsOf: directory.appendingPathComponent(CorpusHistory.Key.historyFile))
+    let stored = try JSONDecoder().decode([String: PuzzleRecord].self, from: historyData)
+    XCTAssertNotNil(stored[PuzzleKey(digits: played).storageString])
+    XCTAssertNil(
+      stored[PuzzleKey(digits: rated).storageString],
+      "the bulk rating must not be written into the personal history file")
+  }
+
+  func testRatingsFileIsCompact() throws {
+    let defaults = try makeDefaults()
+    let directory = makeDirectory()
+    defer { cleanUp(directory, defaults) }
+    let history = makeHistory(directory, defaults)
+    for index in 0..<100 {
+      history.cacheIterations(index, for: String(format: "%081d", index))
+    }
+    history.flush()
+
+    let url = directory.appendingPathComponent(CorpusHistory.Key.ratingsFile)
+    let size = try Data(contentsOf: url).count
+    XCTAssertEqual(size, 12 + 100 * 20, "16-byte key + 4-byte count per rating")
+  }
+
+  func testCorruptRatingsFileIsIgnoredAndReplaced() throws {
+    let defaults = try makeDefaults()
+    let directory = makeDirectory()
+    defer { cleanUp(directory, defaults) }
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try Data([0, 1, 2]).write(
+      to: directory.appendingPathComponent(CorpusHistory.Key.ratingsFile))
+    let digits = String(repeating: "0", count: 80) + "9"
+
+    let history = makeHistory(directory, defaults)
+    XCTAssertNil(history.record(for: digits))
+    history.cacheIterations(42, for: digits)
+    history.flush()
+    XCTAssertEqual(makeHistory(directory, defaults).record(for: digits)?.iterations, 42)
   }
 }

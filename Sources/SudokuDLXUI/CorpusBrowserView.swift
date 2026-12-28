@@ -136,6 +136,7 @@ public struct CorpusBrowserView: View {
         .searchable(text: $query, prompt: "Puzzle digits, e.g. 530070")
         .navigationTitle(corpus.name)
       }
+      .onDisappear { history?.flush() }
       .toolbar {
         #if os(iOS)
           // iOS gets its search bar from .searchable, so the sort control rides
@@ -242,7 +243,7 @@ public struct CorpusBrowserView: View {
       reversed: reverseOrder)
     guard filter != .all else { return ordered }
     return ordered.filter { index in
-      let record = history?.record(for: corpus.puzzleDigits(at: index))
+      let record = history?.record(for: corpus.puzzleKey(at: index))
       switch filter {
       case .all: return true
       case .unsolved: return record?.lastSolved == nil
@@ -262,7 +263,7 @@ public struct CorpusBrowserView: View {
 
   private func difficulty(for index: Int) -> Difficulty? {
     if let known = iterations[index] { return Difficulty(iterations: known) }
-    if let cached = history?.record(for: corpus.puzzleDigits(at: index))?.iterations {
+    if let cached = history?.record(for: corpus.puzzleKey(at: index))?.iterations {
       return Difficulty(iterations: cached)
     }
     return nil
@@ -270,7 +271,7 @@ public struct CorpusBrowserView: View {
 
   @ViewBuilder
   private func trailing(for index: Int) -> some View {
-    let record = history?.record(for: corpus.puzzleDigits(at: index))
+    let record = history?.record(for: corpus.puzzleKey(at: index))
     VStack(alignment: .trailing, spacing: 2) {
       Text(difficulty(for: index)?.title ?? "…")
         .font(.caption.weight(.semibold))
@@ -305,14 +306,14 @@ public struct CorpusBrowserView: View {
 
   /// Rates every puzzle that has no node count yet, off the main actor, in
   /// batches so the header can report progress, and folds the results into one
-  /// history write.
+  /// ratings write.
   private func rateEverything() async {
     let missing = corpus.puzzles.indices.filter { difficulty(for: $0) == nil }
     guard !missing.isEmpty else { return }
     ratingProgress = (0, missing.count)
     defer { ratingProgress = nil }
 
-    var pairs: [String: Int] = [:]
+    var pairs: [PuzzleKey: Int] = [:]
     var start = 0
     while start < missing.count {
       let end = min(start + 512, missing.count)
@@ -322,16 +323,17 @@ public struct CorpusBrowserView: View {
       }.value
       for (offset, index) in slice.enumerated() {
         iterations[index] = values[offset]
-        pairs[corpus.puzzleDigits(at: index)] = values[offset]
+        pairs[corpus.puzzleKey(at: index)] = values[offset]
       }
       start = end
       ratingProgress = (start, missing.count)
     }
     history?.cacheIterations(pairs)
+    history?.flush()
   }
 
   private func accessibilityLabel(for index: Int) -> String {
-    let record = history?.record(for: corpus.puzzleDigits(at: index))
+    let record = history?.record(for: corpus.puzzleKey(at: index))
     var parts = ["Puzzle \(index + 1)", difficulty(for: index)?.title ?? "difficulty unknown"]
     if let solved = record?.lastSolved {
       parts.append("last solved \(solved.formatted(date: .abbreviated, time: .shortened))")
@@ -363,6 +365,6 @@ public struct CorpusBrowserView: View {
       Solver.solve(puzzle, maxSolutions: 1).iterations
     }.value
     self.iterations[index] = iterations
-    history?.cacheIterations(iterations, for: puzzle.digits)
+    history?.cacheIterations(iterations, for: corpus.puzzleKey(at: index))
   }
 }

@@ -15,7 +15,9 @@ final class CorpusSortTests: XCTestCase {
   private func makeHistory() throws -> CorpusHistory {
     let defaults = try XCTUnwrap(UserDefaults(suiteName: "sort-tests"))
     defaults.removePersistentDomain(forName: "sort-tests")
-    let history = CorpusHistory(defaults: defaults)
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("sort-tests-\(UUID().uuidString)", isDirectory: true)
+    let history = CorpusHistory(directory: directory, legacyDefaults: defaults)
     // Puzzle 0: solved long ago, quickly. Puzzle 1: solved recently, slowly.
     history.markLoaded(puzzles[0], at: Date(timeIntervalSince1970: 1_000))
     history.markLoaded(puzzles[1], at: Date(timeIntervalSince1970: 3_000))
@@ -96,7 +98,9 @@ final class CorpusSortTests: XCTestCase {
   func testBulkIterationCacheWritesOnce() throws {
     let defaults = try XCTUnwrap(UserDefaults(suiteName: "sort-tests"))
     defaults.removePersistentDomain(forName: "sort-tests")
-    let history = CorpusHistory(defaults: defaults)
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("sort-tests-\(UUID().uuidString)", isDirectory: true)
+    let history = CorpusHistory(directory: directory, legacyDefaults: defaults)
 
     history.cacheIterations([puzzles[0]: 10, puzzles[1]: 60])
     XCTAssertEqual(history.record(for: puzzles[0])?.iterations, 10)
@@ -107,6 +111,12 @@ final class CorpusSortTests: XCTestCase {
     history.cacheIterations([puzzles[0]: 1])
     XCTAssertEqual(history.record(for: puzzles[0])?.iterations, 900)
 
+    history.flush()
+    let reloaded = CorpusHistory(directory: directory, legacyDefaults: defaults)
+    XCTAssertEqual(reloaded.record(for: puzzles[0])?.iterations, 900)
+    XCTAssertEqual(reloaded.record(for: puzzles[1])?.iterations, 60)
+
     defaults.removePersistentDomain(forName: "sort-tests")
+    try? FileManager.default.removeItem(at: directory)
   }
 }

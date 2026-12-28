@@ -15,10 +15,19 @@ final class BoardModelTests: XCTestCase {
     return (UserDefaults(suiteName: name)!, name)
   }
 
+  /// History files go to a throwaway directory: a test must never read or
+  /// write the app's real history.
+  private func makeHistory() -> CorpusHistory {
+    CorpusHistory(
+      directory: FileManager.default.temporaryDirectory
+        .appendingPathComponent("board-model-tests-\(UUID().uuidString)", isDirectory: true))
+  }
+
   /// A model backed by `defaults`. The empty corpus keeps the initial draw off
   /// the bundled 7,463 puzzles; each test loads its own grid.
   private func makeModel(_ defaults: UserDefaults) -> BoardModel {
-    BoardModel(defaults: defaults, corpus: Corpus(name: "Test", puzzles: []))
+    BoardModel(
+      defaults: defaults, history: makeHistory(), corpus: Corpus(name: "Test", puzzles: []))
   }
 
   private func puzzle() throws -> Grid {
@@ -619,7 +628,8 @@ final class BoardModelTests: XCTestCase {
     )
 
     let model = BoardModel(
-      defaults: defaults, corpus: Corpus(name: "Test", puzzles: [first, second, third]))
+      defaults: defaults, history: makeHistory(),
+      corpus: Corpus(name: "Test", puzzles: [first, second, third]))
     model.history.removeAll()
     model.load(first)
     model.history.markLoaded(second.digits)
