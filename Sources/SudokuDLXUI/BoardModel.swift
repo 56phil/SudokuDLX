@@ -25,6 +25,9 @@ public final class BoardModel {
     case noSolution
     case contradictoryClues
     case timedOut
+    /// The engine refused the puzzle or returned a status this build does not
+    /// know, so the absence of answers says nothing about the puzzle.
+    case failed
   }
 
   public var grid = Grid()
@@ -67,6 +70,15 @@ public final class BoardModel {
   /// Upper bound passed to the engine; 2 means "stop once a second answer
   /// proves this is not unique".
   public var solutionLimit = 2
+  /// The cap that produced `solutions`, kept so a later change to the picker
+  /// cannot rewrite what the search proved. The labels read this.
+  public private(set) var solutionLimitUsed: Int?
+  /// True when the search stopped at its cap, so more answers may exist. Set
+  /// from the solve that produced `solutions`, not from the current picker.
+  public var hasMoreSolutions: Bool {
+    guard let used = solutionLimitUsed else { return false }
+    return solutions.count >= used
+  }
   public var sampleName: String?
   public var samples: [Sample] = []
 
@@ -210,6 +222,8 @@ public final class BoardModel {
       return "No solution."
     case .timedOut:
       return "Search time limit reached."
+    case .failed:
+      return "The solver failed; no answer was read."
     case .solved:
       return solvedSummary
     }
@@ -275,6 +289,9 @@ public final class BoardModel {
     grid[index] = value
     candidates[index] = 0
     clues[index] = given
+    // A corrected clue is the puzzle now, so the identity the session, the
+    // undo timeline and `hasWork` compare against has to follow it.
+    if given { puzzleDigits = gridWithCluesOnly().digits }
     sampleName = nil
     invalidateSolutions()
     recordIfSolvedByHand()
@@ -311,10 +328,13 @@ public final class BoardModel {
       persist()
       return
     }
-    guard editingGivens || !isClue(index) else { return }
+    let wasClue = isClue(index)
+    guard editingGivens || !wasClue else { return }
     pushUndo()
     grid[index] = 0
     clues[index] = false
+    // Removing a clue changes the puzzle, not just the entries.
+    if wasClue { puzzleDigits = gridWithCluesOnly().digits }
     sampleName = nil
     invalidateSolutions()
     persist()
@@ -471,23 +491,34 @@ public final class BoardModel {
       let report = await Task.detached(priority: .userInitiated) {
         Solver.solve(puzzle, maxSolutions: limit, timeLimit: 2.5, cancellation: cancellation)
       }.value
-      finishSolve(report, for: puzzle, cancellation: cancellation)
+      finishSolve(report, for: puzzle, cancellation: cancellation, limit: limit)
     }
   }
 
   private func finishSolve(
     _ report: SolveReport,
     for puzzle: Grid,
-    cancellation: SolveCancellation
+    cancellation: SolveCancellation,
+    limit: Int
   ) {
     // A newer solve, an edit or a load cleared the token; that result wins.
     guard solveCancellation === cancellation else { return }
     solveCancellation = nil
     isSolving = false
     guard !report.cancelled, grid == puzzle else { return }
+    guard report.failure == nil else {
+      solutionNodes = nil
+      solutions = []
+      solutionIndex = 0
+      solutionLimitUsed = nil
+      showsSolution = false
+      status = .failed
+      return
+    }
     solutionNodes = report.firstSolutionNodes
     solutions = report.solutions
     solutionIndex = 0
+    solutionLimitUsed = report.solutions.isEmpty ? nil : limit
     // Do not swap the board out from under the person: the answer is one tap
     // away through the solution controls.
     showsSolution = false
@@ -499,8 +530,9 @@ public final class BoardModel {
       status = .solved
       // The difficulty buckets are calibrated on the search that found the
       // first answer, so the engine reports that node count directly instead
-      // of a second solve being needed to measure it.
-      history.markSolved(
+      // of a second solve being needed to measure it. Its time is recorded
+      // beside the person's best, never in place of it.
+      history.markSolvedByEngine(
         grid.digits, seconds: report.elapsed, iterations: report.firstSolutionNodes)
     }
   }
@@ -712,17 +744,18 @@ public final class BoardModel {
     solutions = []
     solutionIndex = 0
     solutionNodes = nil
+    solutionLimitUsed = nil
     showsSolution = false
     status = .ready
   }
 
   private var solvedSummary: String {
-    let limit = solutionLimit
-    if solutions.count > 1 {
-      let more = solutions.count >= limit ? "+" : ""
-      return "\(solutions.count)\(more) solutions"
+    if solutions.count == 1 {
+      // A cap of one cannot tell one answer from many, so uniqueness is only
+      // claimed when the search was allowed to look for a second.
+      return hasMoreSolutions ? "At least one solution" : "Unique solution"
     }
-    return "Unique solution"
+    return "\(solutions.count)\(hasMoreSolutions ? "+" : "") solutions"
   }
 
   // MARK: Session

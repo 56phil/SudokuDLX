@@ -55,6 +55,9 @@ jobs:
           restore-keys: swiftpm-${{ runner.os }}-
 
       # Same script the pre-push hook runs, so the gate and a local check are
-      # one definition of green.
+      # one definition of green. The runner must have xcodegen installed: the
+      # drift check is only meaningful when it actually runs.
       - name: Check
+        env:
+          REQUIRE_XCODEGEN: "1"
         run: scripts/check.sh --ui

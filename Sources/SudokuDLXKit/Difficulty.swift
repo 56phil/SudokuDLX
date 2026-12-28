@@ -49,13 +49,17 @@ public enum Difficulty: Int, CaseIterable, Sendable, Codable, Comparable {
 }
 
 /// What the app knows about one puzzle: when it was last opened, when it was
-/// last solved and how long that took.
+/// last solved and how long the person took.
 public struct PuzzleRecord: Codable, Sendable, Equatable {
   public var lastLoaded: Date?
   public var lastSolved: Date?
-  /// Time the last solve took — the engine's time when *Solve* did it, the
-  /// person's time when they filled the grid in themselves.
+  /// The person's best time for this puzzle — the hand-solve clock, never the
+  /// engine's. This is the number the corpus shows as *best* and sorts by.
   public var solveSeconds: TimeInterval?
+  /// Wall-clock time the engine spent when *Solve* produced the answer. Kept
+  /// apart from `solveSeconds` so a millisecond search cannot become a best
+  /// time no one can beat.
+  public var engineSeconds: TimeInterval?
   /// Search nodes of the last solve; the difficulty bucket comes from it.
   public var iterations: Int?
 
@@ -63,11 +67,13 @@ public struct PuzzleRecord: Codable, Sendable, Equatable {
     lastLoaded: Date? = nil,
     lastSolved: Date? = nil,
     solveSeconds: TimeInterval? = nil,
+    engineSeconds: TimeInterval? = nil,
     iterations: Int? = nil
   ) {
     self.lastLoaded = lastLoaded
     self.lastSolved = lastSolved
     self.solveSeconds = solveSeconds
+    self.engineSeconds = engineSeconds
     self.iterations = iterations
   }
 

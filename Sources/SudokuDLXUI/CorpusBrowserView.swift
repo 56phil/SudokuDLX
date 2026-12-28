@@ -83,6 +83,7 @@ public struct CorpusBrowserView: View {
   }
 
   public var body: some View {
+    let matched = matches
     NavigationStack {
       VStack(spacing: 0) {
         #if os(macOS)
@@ -91,7 +92,7 @@ public struct CorpusBrowserView: View {
         #endif
         List {
           Section {
-            ForEach(rows, id: \.self) { index in
+            ForEach(matched, id: \.self) { index in
               Button {
                 onSelect(corpus.puzzles[index])
                 dismiss()
@@ -119,7 +120,7 @@ public struct CorpusBrowserView: View {
             }
           } header: {
             HStack(spacing: 8) {
-              Text(headerText)
+              Text(headerText(for: matched))
               Spacer()
               if let rating = ratingProgress {
                 ProgressView()
@@ -228,12 +229,9 @@ public struct CorpusBrowserView: View {
     .padding(.vertical, 8)
   }
 
-  /// Capped so an empty search field does not ask the list for thousands of
-  /// rows at once; the header reports how many really matched.
-  private var rows: [Int] {
-    Array(matches.prefix(2000))
-  }
-
+  /// Every matching puzzle, in the chosen order. `List` virtualises, so the
+  /// whole corpus stays reachable by scrolling; the old 2,000-row cap silently
+  /// hid everything past it — which, in difficulty order, was every hard puzzle.
   private var matches: [Int] {
     let ordered = corpus.indices(
       matching: query, sortedBy: sort, history: history, iterations: iterations,
@@ -250,10 +248,10 @@ public struct CorpusBrowserView: View {
     }
   }
 
-  private var headerText: String {
+  private func headerText(for matched: [Int]) -> String {
     query.isEmpty && filter == .all
       ? "\(corpus.count) puzzles"
-      : "\(matches.count) of \(corpus.count) matching"
+      : "\(matched.count) of \(corpus.count) matching"
   }
 
   // MARK: Difficulty and history

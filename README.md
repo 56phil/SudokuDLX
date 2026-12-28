@@ -73,14 +73,18 @@ SwiftUI.
 - Each corpus row also carries its history: **difficulty 1–3** from the number
   of search nodes the engine visits for the first solution (≤ 50 nodes easy,
   ≤ 400 difficult, above that very difficult — the cut-offs come from measuring
-  the shipped corpus), the date it was last **opened** and **solved**, and its
-  **best** solve time. The list sorts by corpus order, difficulty, recently
-  opened, recently solved or fastest solved; choosing difficulty rates the whole
-  corpus once (about a third of a second) and caches the node counts, showing
-  how far the rating has got, so the order is complete rather than limited to
-  what you have played. On a Mac the browser puts its search field, filter and
-  sort pop-up above the list; on iOS the sort and filter controls sit in the
-  sheet's toolbar and search is the standard search bar.
+  the shipped corpus), the date it was last **opened** and **solved**, and your
+  **best** time. That best is the hand-solve clock only: tapping *Solve* records
+  that the engine answered, the date and the node count, but never a
+  millisecond "time" to beat. The list sorts by corpus order, difficulty,
+  recently opened, recently solved or fastest solved; choosing difficulty rates
+  the whole corpus once (about a third of a second) and caches the node counts,
+  showing how far the rating has got, so the order is complete rather than
+  limited to what you have played. Every matching puzzle is listed — the list
+  virtualises, so the hard end of the corpus is reachable by scrolling. On a
+  Mac the browser puts its search field, filter and sort pop-up above the list;
+  on iOS the sort and filter controls sit in the sheet's toolbar and search is
+  the standard search bar.
 
 ## Build and run
 
@@ -161,12 +165,12 @@ stop a search that is already running.
 ## Tests
 
 ```sh
-swift test                 # engine, model, corpus, history and sorting, 54 tests
+swift test                 # engine, model, corpus, history and sorting, 59 tests
 xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
   -destination 'platform=iOS Simulator,name=iPhone 17' test    # 23 UI tests
 ```
 
-The fifty-four unit tests cover the wrapper and the engine through it:
+The fifty-nine unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
 cancellation, contradictory clues, malformed input, a completed grid being its
 own solution, the first-answer node count, conflict marking, the 81-digit round
@@ -175,14 +179,17 @@ bundled count and reading a file from disk. The model tests run against an
 injected defaults suite and cover undo across a Clear, Clear ending the redo
 branch, a new edit ending it too, session restore keeping typed digits out of
 the clue mask and a sample's name through a relaunch, pencil marks through
-undo and relaunch, check and hint, the solution-count text at different limits,
-draws that skip the current puzzle and prefer never-opened ones, clues refusing
+undo and relaunch, check and hint, the solution text following the search that
+produced it rather than a later picker change, draws that skip the current
+puzzle and prefer never-opened ones, clues refusing
 typed and erased digits, the given editor correcting a clue in place and
 removing it on erase, the first empty cell being selected on load, the hand-solve
 clock pausing, surviving a relaunch and stopping on completion, the timer choice
 surviving a relaunch, solving leaving the grid on screen, an undo that brings back
 a replaced puzzle, Hint's need for an empty selected cell, and the solve report
-naming difficulty and search size instead of microseconds.
+naming difficulty and search size instead of microseconds, an engine solve never
+becoming the person's best time (with a legacy store's engine timings moved
+aside on load), and a corrected or erased clue updating the puzzle's identity.
 
 The iOS UI tests drive the real app in the simulator: the sample menu loads a
 puzzle from the resource bundle, a new puzzle is drawn from the corpus and
@@ -197,8 +204,8 @@ be hidden and shown again, finishing the last cell raises the completion banner
 and its *Next puzzle* draws another, a pencil mark shows on its cell, *Check*
 reports a wrong digit,
 *Hint* fills the selected cell, and a typed digit comes back after a relaunch, a
-solved puzzle shows its difficulty and solve date in the corpus row, and sorting
-by solve time pulls that puzzle to the top.
+solved puzzle shows its difficulty and solve date in the corpus row, and a
+*Solve* run leaves the corpus order alone when the sort is by solve time.
 
 ## Keyboard
 
@@ -228,7 +235,7 @@ leaves the Mac:
 
 | Script | What it does |
 | --- | --- |
-| `scripts/check.sh [--ui]` | `swift build -c release` and `swift test`, plus the iOS UI suite with `--ui` |
+| `scripts/check.sh [--ui]` | `swift-format` lint, regenerates the Xcode project and fails on drift, then `swift build -c release` and `swift test`, plus the iOS UI suite with `--ui` |
 | `scripts/install-hooks.sh` | points `core.hooksPath` at `scripts/hooks`, so every push runs `check.sh` |
 | `scripts/ios-udid.sh` | prints an available iPhone simulator's UDID on the newest runtime |
 | `scripts/release.sh <version> <notes>` | checks, tags, builds the macOS bundle and publishes the release |
@@ -241,7 +248,12 @@ suite. Hooks are per-clone: run `scripts/install-hooks.sh` after a fresh clone.
 
 `.github/workflows/ci.yml` runs one job on a **self-hosted runner on the
 maintainer's Mac** (`runs-on: [self-hosted, macOS, sudoku]`), which is just
-`scripts/check.sh --ui` — the same script the pre-push hook runs.
+`scripts/check.sh --ui` with `REQUIRE_XCODEGEN=1` — the same script the pre-push
+hook runs. The runner needs `xcodegen` installed, because the script regenerates
+the project and fails if the checked-in one differs from `project.yml`; locally,
+a missing `xcodegen` only skips that step. Style is enforced by the
+`.swift-format` config in the same script, so the formatter cannot drift from
+the code either.
 The hosted `macos-15` pool queued for the whole acquisition window and then
 cancelled the job often enough that the queue, not the build, was the cost.
 

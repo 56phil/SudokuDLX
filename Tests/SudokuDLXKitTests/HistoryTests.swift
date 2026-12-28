@@ -73,4 +73,41 @@ final class HistoryTests: XCTestCase {
 
     defaults.removePersistentDomain(forName: "history-tests")
   }
+
+  func testAnEngineSolveDoesNotBecomeTheBestTime() throws {
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: "history-tests"))
+    defaults.removePersistentDomain(forName: "history-tests")
+    let history = CorpusHistory(defaults: defaults)
+    let digits = String(repeating: "0", count: 80) + "3"
+
+    history.markSolved(digits, seconds: 312, iterations: 900)
+    history.markSolvedByEngine(digits, seconds: 0.002, iterations: 4)
+
+    let record = try XCTUnwrap(history.record(for: digits))
+    XCTAssertEqual(record.solveSeconds, 312, "the person's best time must survive a search")
+    XCTAssertEqual(try XCTUnwrap(record.engineSeconds), 0.002, accuracy: 1e-9)
+    XCTAssertEqual(record.difficulty, .easy, "the node count still follows the latest solve")
+    XCTAssertNotNil(record.lastSolved)
+
+    defaults.removePersistentDomain(forName: "history-tests")
+  }
+
+  /// A store written before engine times had their own field carries the
+  /// engine's milliseconds as the person's best time; loading it moves them.
+  func testLegacyEngineTimingsLeaveTheBestTime() throws {
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: "history-tests"))
+    defaults.removePersistentDomain(forName: "history-tests")
+    let digits = String(repeating: "0", count: 80) + "4"
+    let legacy = [
+      digits: PuzzleRecord(lastSolved: Date(), solveSeconds: 0.004, iterations: 12)
+    ]
+    defaults.set(try JSONEncoder().encode(legacy), forKey: CorpusHistory.Key.storage)
+
+    let record = try XCTUnwrap(CorpusHistory(defaults: defaults).record(for: digits))
+    XCTAssertNil(record.solveSeconds)
+    XCTAssertEqual(try XCTUnwrap(record.engineSeconds), 0.004, accuracy: 1e-9)
+    XCTAssertEqual(record.iterations, 12, "the cached difficulty must survive the move")
+
+    defaults.removePersistentDomain(forName: "history-tests")
+  }
 }

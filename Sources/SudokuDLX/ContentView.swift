@@ -119,7 +119,7 @@ struct ContentView: View {
     switch model.status {
     case .ready: return .secondary
     case .solved: return model.solutions.count == 1 ? .green : .orange
-    case .noSolution, .contradictoryClues: return .red
+    case .noSolution, .contradictoryClues, .failed: return .red
     case .timedOut: return .yellow
     }
   }
@@ -289,8 +289,7 @@ struct ContentView: View {
   private var solutionLabel: String {
     guard !model.solutions.isEmpty else { return "No solutions" }
     let index = model.solutionIndex + 1
-    return
-      "\(index) of \(model.solutions.count)\(model.solutions.count >= model.solutionLimit ? "+" : "")"
+    return "\(index) of \(model.solutions.count)\(model.hasMoreSolutions ? "+" : "")"
   }
 }
 
