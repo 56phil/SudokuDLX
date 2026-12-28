@@ -179,10 +179,14 @@ public struct CorpusBrowserView: View {
         if sort == .difficulty { await rateEverything() }
       }
     }
-    // Wide enough for the search field, the filter, the sort pop-up and the
-    // reverse toggle on one line: at 360 the toggle was pushed past the sheet's
-    // edge.
-    .frame(minWidth: 660, minHeight: 460)
+    #if os(macOS)
+      // Wide enough for the search field, the filter, the sort pop-up and the
+      // reverse toggle on one line: at 360 the toggle was pushed past the
+      // sheet's edge. Only the Mac needs a floor: on iOS the sheet is the
+      // screen, and a 660-point minimum pushed the title and rows off the left
+      // edge of the phone.
+      .frame(minWidth: 660, minHeight: 460)
+    #endif
   }
 
   /// A search field, a filter and a sort control, always visible: `.searchable`

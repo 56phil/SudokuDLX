@@ -107,6 +107,32 @@ final class SudokuDLXUITests: XCTestCase {
       "000000000000472603030086000605000302014863075009000001502001000093600020067238040", in: app)
   }
 
+  /// The browser is a sheet the width of the screen. A 660-point minimum meant
+  /// for the Mac window used to push the title and rows past the left edge of a
+  /// phone, so the first row has to sit inside the window.
+  func testBundledPuzzlesFitsTheScreen() {
+    let app = launchApp()
+    XCTAssertTrue(app.descendants(matching: .any)["Sudoku grid"].waitForExistence(timeout: 10))
+
+    app.buttons["Menu"].tap()
+    app.buttons["Browse bundled corpus"].tap()
+
+    XCTAssertTrue(app.navigationBars["Bundled puzzles"].waitForExistence(timeout: 10))
+    let row = app.buttons["corpus-row-0"]
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+
+    let window = app.windows.firstMatch
+    XCTAssertGreaterThanOrEqual(
+      row.frame.minX, window.frame.minX - 0.5, "the first row starts left of the screen")
+    XCTAssertLessThanOrEqual(
+      row.frame.maxX, window.frame.maxX + 0.5, "the first row runs past the right edge")
+
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = "bundled-puzzles"
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
   /// The filter keeps the list to what the history says was solved or not.
   func testCorpusFilterNarrowsTheList() {
     let app = launchApp()
