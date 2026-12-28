@@ -35,10 +35,10 @@ fi
 echo "== xcodegen generate (project drift) =="
 if command -v xcodegen >/dev/null 2>&1; then
   xcodegen generate
-  drift=$(git status --porcelain -- SudokuDLXiOS.xcodeproj)
+  drift=$(git status --porcelain -- SudokuDLX.xcodeproj)
   if [ -n "$drift" ]; then
     printf '%s\n' "$drift" >&2
-    echo "SudokuDLXiOS.xcodeproj does not match project.yml; commit the regenerated project" >&2
+    echo "SudokuDLX.xcodeproj does not match project.yml; commit the regenerated project" >&2
     exit 1
   fi
 elif [ "${REQUIRE_XCODEGEN:-0}" = 1 ]; then
@@ -62,7 +62,7 @@ if [ "$ui" = 1 ]; then
     exit 1
   fi
   echo "== iOS UI tests (simulator $udid) =="
-  xcodebuild -project SudokuDLXiOS.xcodeproj \
+  xcodebuild -project SudokuDLX.xcodeproj \
     -scheme SudokuDLXiOS \
     -destination "platform=iOS Simulator,id=$udid" \
     -derivedDataPath .build/ios \

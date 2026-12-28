@@ -4,7 +4,10 @@
 #
 # Regenerate after changing this file or adding sources:
 #   xcodegen generate
-name: SudokuDLXiOS
+#
+# The project is named after the app and the repository; only the target keeps
+# the platform suffix.
+name: SudokuDLX
 options:
   bundleIdPrefix: com.philhuffman
   deploymentTarget:

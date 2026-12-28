@@ -110,14 +110,14 @@ SwiftPM cannot produce an `.app` for a device or a simulator, so the iOS app is
 an Xcode target generated from `project.yml`:
 
 ```sh
-xcodegen generate      # writes SudokuDLXiOS.xcodeproj
-open SudokuDLXiOS.xcodeproj
+xcodegen generate      # writes SudokuDLX.xcodeproj
+open SudokuDLX.xcodeproj
 ```
 
 Or from the command line:
 
 ```sh
-xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
+xcodebuild -project SudokuDLX.xcodeproj -scheme SudokuDLXiOS \
   -destination 'platform=iOS Simulator,name=iPhone 17' \
   -derivedDataPath .build/ios build
 ```
@@ -166,7 +166,7 @@ stop a search that is already running.
 
 ```sh
 swift test                 # engine, model, corpus, history and sorting, 59 tests
-xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
+xcodebuild -project SudokuDLX.xcodeproj -scheme SudokuDLXiOS \
   -destination 'platform=iOS Simulator,name=iPhone 17' test    # 23 UI tests
 ```
 

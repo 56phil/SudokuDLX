@@ -42,7 +42,7 @@ rm -rf "$archive" "$export_dir"
 mkdir -p "$export_dir"
 
 echo "== archive $version =="
-xcodebuild -project SudokuDLXiOS.xcodeproj -scheme SudokuDLXiOS \
+xcodebuild -project SudokuDLX.xcodeproj -scheme SudokuDLXiOS \
   -configuration Release -destination 'generic/platform=iOS' \
   -archivePath "$archive" \
   DEVELOPMENT_TEAM="$TEAM_ID" -allowProvisioningUpdates archive
