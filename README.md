@@ -171,17 +171,18 @@ stop a search that is already running.
 ## Tests
 
 ```sh
-swift test                 # engine, model, corpus, history and sorting, 59 tests
+swift test                 # engine, model, corpus, history and sorting, 61 tests
 xcodebuild -project SudokuDLX.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 23 UI tests
+  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 24 UI tests
 ```
 
-The fifty-nine unit tests cover the wrapper and the engine through it:
+The sixty-one unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
 cancellation, contradictory clues, malformed input, a completed grid being its
 own solution, the first-answer node count, conflict marking, the 81-digit round
 trip, the matrix staying clean between solves — plus corpus parsing, search, the
-bundled count and reading a file from disk. The model tests run against an
+bundled count, the bundled corpus having no repeated puzzle and exactly one
+answer each, and reading a file from disk. The model tests run against an
 injected defaults suite and cover undo across a Clear, Clear ending the redo
 branch, a new edit ending it too, session restore keeping typed digits out of
 the clue mask and a sample's name through a relaunch, pencil marks through
@@ -280,7 +281,9 @@ a markdown-only change waiting on a status that never arrives.
 - The bundled corpus is `r5M.txt` from
   [Solve_Sudoku_with_DLX](https://github.com/56phil/Solve_Sudoku_with_DLX), whose
   puzzles come from the magictour collection and the Sudoku Exchange puzzle
-  bank.
+  bank. [ATTRIBUTION.md](Sources/SudokuDLXKit/Resources/ATTRIBUTION.md) travels
+  with the file in the resource bundle and records its blob id, licence, the
+  verified properties and what the data does not contain.
 - Dr Knuth's *Dancing Links* paper, and Jonathan Chu's explanation of turning a
   Sudoku grid into an exact cover problem — links in the [CLI
   project](https://github.com/56phil/Solve_Sudoku_with_DLX#acknowledgements).

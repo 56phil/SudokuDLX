@@ -61,6 +61,24 @@ final class CorpusTests: XCTestCase {
     XCTAssertTrue(corpus.puzzles.allSatisfy { $0.digits.count == 81 })
   }
 
+  func testBundledCorpusHasNoDuplicatePuzzles() throws {
+    let corpus = try XCTUnwrap(CorpusLibrary.bundled())
+    let distinct = Set(corpus.puzzles.map(\.digits))
+    XCTAssertEqual(distinct.count, corpus.count, "the bundled corpus repeats a puzzle")
+  }
+
+  /// `Check` and `Hint` mark digits against the first solution the solver finds,
+  /// so a bundled puzzle with a second answer would flag a valid grid as wrong.
+  /// Solving with a cap of two is what proves each one has exactly one answer.
+  func testBundledCorpusIsUniquelySolvable() throws {
+    let corpus = try XCTUnwrap(CorpusLibrary.bundled())
+    for (index, grid) in corpus.puzzles.enumerated() {
+      let report = Solver.solve(grid, maxSolutions: 2, timeLimit: 0)
+      XCTAssertEqual(
+        report.solutions.count, 1, "puzzle \(index + 1) does not have exactly one answer")
+    }
+  }
+
   func testReadingAFileFromDisk() throws {
     let directory = FileManager.default.temporaryDirectory
     let url = directory.appendingPathComponent("corpus-fixture.txt")
