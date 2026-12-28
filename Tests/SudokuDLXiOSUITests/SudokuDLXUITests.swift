@@ -413,26 +413,33 @@ final class SudokuDLXUITests: XCTestCase {
   }
 
   /// The work has to survive a relaunch, otherwise a random puzzle at startup
-  /// throws it away every time the app is opened.
+  /// throws it away every time the app is opened. The explicit state waits are
+  /// the point: racing `terminate()` straight into `launch()` once crashed the
+  /// test runner, which took the whole suite down with it.
   func testSessionSurvivesRelaunch() {
-    var app = launchApp()
+    let app = launchApp()
     let grid = app.descendants(matching: .any)["Sudoku grid"]
     XCTAssertTrue(grid.waitForExistence(timeout: 10))
 
     grid.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.06)).tap()
     app.buttons["8"].tap()
+    let entered =
+      "800000012000000003002300400001800005060070800000009000008500000900040500470006000"
+    assertGridBecomes(entered, in: app)
+
     app.terminate()
+    XCTAssertTrue(
+      app.wait(for: .notRunning, timeout: 10),
+      "the app never stopped, so the relaunch would race its own shutdown")
 
-    app = XCUIApplication()
-    app.launchArguments = ["-appearance", "system"]
-    app.launch()
+    let relaunched = XCUIApplication()
+    relaunched.launchArguments = ["-appearance", "system"]
+    relaunched.launch()
+    XCTAssertTrue(
+      relaunched.wait(for: .runningForeground, timeout: 15),
+      "the relaunched app never reached the foreground")
 
-    let restored = expectation(description: "the saved digit comes back")
-    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { restored.fulfill() }
-    wait(for: [restored], timeout: 3)
-    XCTAssertEqual(
-      Array(gridValue(in: app)).first, "8",
-      "the digit should come back with the session, not be replaced by a new puzzle")
+    assertGridBecomes(entered, in: relaunched, timeout: 10)
   }
 
   /// The corpus list has to say how hard a puzzle is and whether it has been
