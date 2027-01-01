@@ -168,14 +168,14 @@ struct ContentView: View {
         Button {
           model.checkDigits()
         } label: {
-          Label("Check", systemImage: "checkmark.circle")
+          Label("Check \(BoardModel.helpPenaltyText)", systemImage: "checkmark.circle")
             .frame(maxWidth: .infinity)
         }
         .disabled(!model.canCheck)
         Button {
           model.hint()
         } label: {
-          Label("Hint", systemImage: "lightbulb")
+          Label("Hint \(BoardModel.helpPenaltyText)", systemImage: "lightbulb")
             .frame(maxWidth: .infinity)
         }
         .disabled(!model.canHint)

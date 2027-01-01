@@ -315,6 +315,9 @@ public final class BoardModel {
   /// What one hint or check costs the hand-solve clock.
   public static let helpPenalty: TimeInterval = 2
 
+  /// The per-use cost as it reads on a button: `+2s`.
+  public static var helpPenaltyText: String { "+\(Int(helpPenalty))s" }
+
   /// Charges a hint or check to the clock. The time joins the banked total, so
   /// it counts while the clock runs, survives a pause and a relaunch through
   /// `persist()`, and is part of any undo snapshot taken afterwards. A finished

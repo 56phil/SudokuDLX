@@ -196,7 +196,7 @@ struct RootView: View {
       Button {
         model.checkDigits()
       } label: {
-        Label("Check", systemImage: "checkmark.circle")
+        Label("Check \(BoardModel.helpPenaltyText)", systemImage: "checkmark.circle")
           .lineLimit(1)
           .minimumScaleFactor(0.8)
           .frame(maxWidth: .infinity)
@@ -206,7 +206,7 @@ struct RootView: View {
       Button {
         model.hint()
       } label: {
-        Label("Hint", systemImage: "lightbulb")
+        Label("Hint \(BoardModel.helpPenaltyText)", systemImage: "lightbulb")
           .lineLimit(1)
           .minimumScaleFactor(0.8)
           .frame(maxWidth: .infinity)

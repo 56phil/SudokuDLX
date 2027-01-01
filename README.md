@@ -40,9 +40,10 @@ SwiftUI.
   another one.
 - **Check** compares your entered digits with the puzzle's answer and tints the
   wrong ones orange; **Hint** fills the selected empty cell with one answer
-  digit as an undoable entry. Both cost two seconds on the hand-solve clock: a
-  check that reaches an answer and a hint that fills a cell each add two
-  seconds, while a check with nothing entered and a refused hint are free.
+  digit as an undoable entry. Both cost two seconds on the hand-solve clock,
+  which their buttons state as `+2s`: a check that reaches an answer and a hint
+  that fills a cell each add two seconds, while a check with nothing entered and
+  a refused hint are free.
 - **Pencil marks**: the *Notes* key beside *Erase* (or `⇧` plus a digit on a
   Mac) turns 1–9 into candidate marks in the selected empty cell; Clear wipes a
   cell's marks.
