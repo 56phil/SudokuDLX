@@ -7,9 +7,9 @@ over a dancing-links matrix — the same C++ exact-cover engine as
 [Solve_Sudoku_with_DLX](https://github.com/56phil/Solve_Sudoku_with_DLX), behind
 SwiftUI.
 
-![Sudoku DLX on macOS with the Platinum Blonde solution displayed](docs/screenshot.png)
+![Sudoku DLX on macOS in dark mode: amber clues, an entered digit, the hand-solve clock reading 0:32 · +4s, and the Check +2s and Hint +2s buttons](docs/screenshot.png)
 
-![The same puzzle on iPhone, with the number pad, Notes key and hand-solve clock](docs/screenshot-ios.png)
+![The same kind of board on iPhone: amber clues, the number pad, Check +2s and Hint +2s, and the hand-solve clock](docs/screenshot-ios.png)
 
 ## What it does
 
@@ -73,7 +73,10 @@ SwiftUI.
   opens in a searchable list — clue-pattern thumbnail, clue count, tap to load.
   The list can be filtered to **unsolved**, **in progress** or **solved**
   puzzles. Any puzzle file can be opened the same way: 81-digit lines,
-  `puzzle,solution` lines, or a results file with `#` markers.
+  `puzzle,solution` lines, or a results file with `#` markers. A file that
+  parses only partly still opens, and the browser header says how many
+  entry-like lines it skipped; a file with nothing usable raises an alert naming
+  it.
 - Each corpus row also carries its history: **difficulty 1–5** from the number
   of search nodes the engine visits for the first solution — very easy ≤ 35,
   easy 36–43, medium 44–55, difficult 56–300, very difficult above 300. The
@@ -126,9 +129,13 @@ Or from the command line:
 
 ```sh
 xcodebuild -project SudokuDLX.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -destination "platform=iOS Simulator,id=$(scripts/ios-udid.sh)" \
   -derivedDataPath .build/ios build
 ```
+
+`scripts/ios-udid.sh` prints the UDID of an available iPhone simulator on the
+newest runtime; `-destination 'platform=iOS Simulator,name=iPhone 17'` resolves
+to no device here, which is why the script exists.
 
 Signing for a device needs a development team selected in the target's
 *Signing & Capabilities* tab; simulator builds run unsigned.
@@ -154,7 +161,7 @@ upload with App Store Connect API key variables. See the script header.
 | Target | Language | Role |
 | --- | --- | --- |
 | `DLXCore` | C++17 | Dancing-links solver, the Sudoku→exact-cover encoder, and a small C interface (`include/dlx_c.h`) |
-| `SudokuDLXKit` | Swift | `Grid`, `Solver`, `Corpus`: parsing, clue-conflict detection, solve reports with timing, and the bundled 7,463-puzzle corpus |
+| `SudokuDLXKit` | Swift | `Grid`, `Solver`, `Corpus`, `CorpusLibrary`, `CorpusHistory`, `CorpusSort`, `PuzzleKey`, `Difficulty`: parsing, clue-conflict detection, solve reports, per-puzzle history and ratings, sorting, and the bundled 7,463-puzzle corpus |
 | `SudokuDLXUI` | SwiftUI | The board, the model behind it, the sample puzzles and the corpus browser, shared by both apps |
 | `SudokuDLX` | SwiftUI | macOS window: side panel, menu commands, keyboard entry |
 | `SudokuDLXiOS` | SwiftUI | iOS window: number pad, toolbar, navigation title (Xcode target generated from `project.yml`) |
@@ -175,12 +182,12 @@ stop a search that is already running.
 ## Tests
 
 ```sh
-swift test                 # engine, model, corpus, history and sorting, 61 tests
+swift test                 # engine, model, corpus, history and sorting, 83 tests
 xcodebuild -project SudokuDLX.xcodeproj -scheme SudokuDLXiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test    # 24 UI tests
+  -destination "platform=iOS Simulator,id=$(scripts/ios-udid.sh)" test    # 24 UI tests
 ```
 
-The sixty-one unit tests cover the wrapper and the engine through it:
+The eighty-three unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
 cancellation, contradictory clues, malformed input, a completed grid being its
 own solution, the first-answer node count, conflict marking, the 81-digit round
@@ -220,6 +227,11 @@ reports a wrong digit,
 *Hint* fills the selected cell, and a typed digit comes back after a relaunch, a
 solved puzzle shows its difficulty and solve date in the corpus row, and a
 *Solve* run leaves the corpus order alone when the sort is by solve time.
+
+Each UI test launches with `-reset-session`, a fixed `-puzzle` and
+`-appearance system`; the model reads those from `UserDefaults` in its
+initialiser, so a run starts from a known grid and colour scheme rather than
+whatever the previous test left behind.
 
 ## Keyboard
 
