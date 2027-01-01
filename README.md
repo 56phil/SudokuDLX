@@ -39,11 +39,13 @@ SwiftUI.
   another one.
 - **Check** compares your entered digits with the puzzle's answer and tints the
   wrong ones orange; **Hint** fills the selected empty cell with one answer
-  digit as an undoable entry.
+  digit as an undoable entry. Both cost two seconds on the hand-solve clock: a
+  check that reaches an answer and a hint that fills a cell each add two
+  seconds, while a check with nothing entered and a refused hint are free.
 - **Pencil marks**: the *Notes* key beside *Erase* (or `⇧` plus a digit on a
   Mac) turns 1–9 into candidate marks in the selected empty cell; Clear wipes a
   cell's marks.
-- Digits are coloured by origin: **grey** for the puzzle's own clues, **black**
+- Digits are coloured by origin: **amber** for the puzzle's own clues, **black**
   (white in dark mode) for what you type, **blue** for what the solver filled
   in, and **red** the moment a digit repeats in its row, column or box. The
   status line separates clues from entered digits.
@@ -191,7 +193,9 @@ produced it rather than a later picker change, draws that skip the current
 puzzle and prefer never-opened ones, clues refusing
 typed and erased digits, the given editor correcting a clue in place and
 removing it on erase, the first empty cell being selected on load, the hand-solve
-clock pausing, surviving a relaunch and stopping on completion, the timer choice
+clock pausing, surviving a relaunch and stopping on completion, each hint and
+check costing two seconds while a check with nothing entered and a refused hint
+cost nothing, the timer choice
 surviving a relaunch, solving leaving the grid on screen, an undo that brings back
 a replaced puzzle, Hint's need for an empty selected cell, and the solve report
 naming difficulty and search size instead of microseconds, an engine solve never

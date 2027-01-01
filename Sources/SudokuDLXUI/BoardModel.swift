@@ -307,6 +307,19 @@ public final class BoardModel {
     runningSince = .now
   }
 
+  /// What one hint or check costs the hand-solve clock.
+  public static let helpPenalty: TimeInterval = 2
+
+  /// Charges a hint or check to the clock. The time joins the banked total, so
+  /// it counts while the clock runs, survives a pause and a relaunch through
+  /// `persist()`, and is part of any undo snapshot taken afterwards. A finished
+  /// grid keeps its recorded time: there is nothing left to penalise.
+  private func chargeHelpPenalty() {
+    guard !grid.isSolved else { return }
+    bankedTime += Self.helpPenalty
+    persist()
+  }
+
   public func handSolveText(at date: Date = .now) -> String {
     Self.clock(handSolveTime(at: date))
   }
@@ -613,7 +626,8 @@ public final class BoardModel {
 
   /// Compares every entered digit with the puzzle's solution and marks the ones
   /// that disagree. The clue-only grid is solved off the main actor; a puzzle
-  /// with several solutions is reported rather than picked from.
+  /// with several solutions is reported rather than picked from. A check that
+  /// reaches an answer costs `helpPenalty` on the clock.
   public func checkDigits() {
     guard !isSolving, !isChecking else { return }
     let entered = grid.cells.indices.filter { !clues[$0] && grid[$0] != 0 }
@@ -645,6 +659,7 @@ public final class BoardModel {
     analysisCancellation = nil
     isChecking = false
     guard !report.cancelled else { return }
+    chargeHelpPenalty()
     if report.failure != nil {
       wrongCells = []
       setCheckSummary("The solver failed; nothing to check against.")
@@ -695,7 +710,8 @@ public final class BoardModel {
   }
 
   /// Fills the selected empty cell with one solution digit, as an undoable
-  /// edit. It is entered by you, so it keeps the ordinary digit colour.
+  /// edit. It is entered by you, so it keeps the ordinary digit colour. A hint
+  /// that fills the cell costs `helpPenalty` on the clock; a refused one is free.
   public func hint() {
     guard !isSolving, !isChecking, !showsSolution,
       let index = selected, grid[index] == 0
@@ -740,6 +756,7 @@ public final class BoardModel {
           : "No solution for these clues; no hint available.")
       return
     }
+    chargeHelpPenalty()
     pushUndo()
     grid[index] = solution[index]
     candidates[index] = 0
