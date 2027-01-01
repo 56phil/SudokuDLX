@@ -10,6 +10,7 @@ import SwiftUI
 public struct BoardView: View {
   @Bindable private var model: BoardModel
   @FocusState private var isFocused: Bool
+  @Environment(\.colorScheme) private var colorScheme
 
   /// Scales the digits with the system text size instead of ignoring it, as a
   /// canvas would by default. Capped in `draw` so a digit cannot touch a rule.
@@ -200,14 +201,22 @@ public struct BoardView: View {
     return .accentColor.opacity(0.12)
   }
 
-  /// Digits are coloured by where they came from: grey for the puzzle's own
+  /// Digits are coloured by where they came from: amber for the puzzle's own
   /// clues, the ordinary foreground (black on a light background, white on a
   /// dark one) for what the person typed, blue for what the solver supplied,
   /// and red the moment a digit clashes with another in its unit.
   private func color(for index: Int, conflicts: Set<Int>, isClue: Bool) -> Color {
     if conflicts.contains(index) { return .red }
-    if isClue { return .secondary }
+    if isClue { return Self.amber(for: colorScheme) }
     return model.showsSolution ? .blue : .primary
+  }
+
+  /// Amber, darkened on a light background so it keeps its contrast against
+  /// white text; the dark background takes the full-brightness hue.
+  private static func amber(for scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color(red: 1.0, green: 0.78, blue: 0.28)
+      : Color(red: 0.62, green: 0.38, blue: 0.0)
   }
 
   private func rect(for index: Int, cell: CGFloat) -> CGRect {
