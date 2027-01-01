@@ -171,7 +171,7 @@ struct RootView: View {
           .foregroundStyle(.secondary)
       } else if model.showsTimer && model.isTiming {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-          Text(model.handSolveText(at: context.date))
+          Text(model.handSolveLabel(at: context.date))
             .font(.subheadline.monospacedDigit())
             .foregroundStyle(.secondary)
         }

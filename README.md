@@ -34,7 +34,8 @@ SwiftUI.
   pauses when the app leaves the foreground and resumes from the saved time on
   the next launch, so only the time you spent playing counts; on completion it
   stops and the status reads *Solved in m:ss*; **Show timer** in the same menu
-  hides the clock and that final time, and the choice is remembered. Finishing
+  hides the clock and that final time, and the choice is remembered. Once you
+  take help, the label also shows what it cost, as in `1:23 · +4s`. Finishing
   the grid yourself raises a **Solved** banner whose *Next puzzle* button draws
   another one.
 - **Check** compares your entered digits with the puzzle's answer and tints the
@@ -195,7 +196,8 @@ typed and erased digits, the given editor correcting a clue in place and
 removing it on erase, the first empty cell being selected on load, the hand-solve
 clock pausing, surviving a relaunch and stopping on completion, each hint and
 check costing two seconds while a check with nothing entered and a refused hint
-cost nothing, the timer choice
+cost nothing, that cost showing in the timer label, remembered across a
+relaunch and cleared by a fresh puzzle, the timer choice
 surviving a relaunch, solving leaving the grid on screen, an undo that brings back
 a replaced puzzle, Hint's need for an empty selected cell, and the solve report
 naming difficulty and search size instead of microseconds, an engine solve never

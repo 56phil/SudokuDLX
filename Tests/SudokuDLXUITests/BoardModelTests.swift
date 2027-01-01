@@ -340,6 +340,33 @@ final class BoardModelTests: XCTestCase {
       "undo restores the clock, so the hint's penalty is not refunded twice over")
   }
 
+  func testTheTimerLabelShowsAndRemembersTheHelpPenalty() async throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    model.load(try puzzle())
+    model.pauseHandTimer()
+    XCTAssertFalse(model.handSolveLabel().contains("+"), "no help used, no suffix")
+
+    model.selected = 0
+    model.hint()
+    try await waitForAnalysis(model)
+    XCTAssertEqual(model.helpPenaltySeconds, 2)
+    XCTAssertTrue(model.handSolveLabel().hasSuffix(" · +2s"), model.handSolveLabel())
+
+    model.checkDigits()
+    try await waitForAnalysis(model)
+    XCTAssertTrue(model.handSolveLabel().hasSuffix(" · +4s"), model.handSolveLabel())
+
+    let relaunched = makeModel(defaults)
+    XCTAssertEqual(relaunched.helpPenaltySeconds, 4, "the help taken must survive a relaunch")
+    XCTAssertTrue(relaunched.handSolveLabel().hasSuffix(" · +4s"), relaunched.handSolveLabel())
+
+    relaunched.load(try puzzle())
+    XCTAssertEqual(relaunched.helpPenaltySeconds, 0, "a new puzzle starts unhelped")
+    XCTAssertFalse(relaunched.handSolveLabel().contains("+"))
+  }
+
   func testAHelpThatAnswersNothingIsFree() async throws {
     let (defaults, name) = makeDefaults()
     defer { defaults.removePersistentDomain(forName: name) }

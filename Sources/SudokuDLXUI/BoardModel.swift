@@ -103,6 +103,10 @@ public final class BoardModel {
   /// The final hand-solve time, once the grid was completed by hand.
   public private(set) var handSolveSeconds: TimeInterval?
 
+  /// How much of the clock so far came from hints and checks, in seconds. It
+  /// rides along in the timer label so the help is visible after the fact.
+  public private(set) var helpPenaltySeconds: TimeInterval = 0
+
   /// Which cells held a given digit when the puzzle was loaded. A digit the
   /// person types later is not a clue, even in the same cell.
   public private(set) var clues: [Bool] = Array(repeating: false, count: Grid.cellCount)
@@ -189,6 +193,7 @@ public final class BoardModel {
     let sampleName: String?
     let elapsed: TimeInterval
     let handSeconds: TimeInterval?
+    let penalty: TimeInterval
   }
 
   private var undoTimeline: [Snapshot] = []
@@ -317,11 +322,16 @@ public final class BoardModel {
   private func chargeHelpPenalty() {
     guard !grid.isSolved else { return }
     bankedTime += Self.helpPenalty
+    helpPenaltySeconds += Self.helpPenalty
     persist()
   }
 
-  public func handSolveText(at date: Date = .now) -> String {
-    Self.clock(handSolveTime(at: date))
+  /// The clock label: the elapsed time, with the help taken so far appended
+  /// once there is any, so a two-second charge is not just a jump in a digit.
+  public func handSolveLabel(at date: Date = .now) -> String {
+    let clock = Self.clock(handSolveTime(at: date))
+    guard helpPenaltySeconds > 0 else { return clock }
+    return "\(clock) · +\(Int(helpPenaltySeconds))s"
   }
 
   private static func clock(_ seconds: TimeInterval) -> String {
@@ -471,6 +481,7 @@ public final class BoardModel {
     puzzleDigits = grid.digits
     bankedTime = 0
     handSolveSeconds = nil
+    helpPenaltySeconds = 0
     runningSince = .now
     selected = 0
     sampleName = nil
@@ -532,6 +543,7 @@ public final class BoardModel {
     resetSolutions()
     bankedTime = 0
     handSolveSeconds = nil
+    helpPenaltySeconds = 0
     runningSince = newGrid.isSolved ? nil : .now
     history.markLoaded(newGrid.digits)
     persist()
@@ -837,7 +849,8 @@ public final class BoardModel {
       puzzleDigits: puzzleDigits,
       sampleName: sampleName,
       elapsed: handSolveTime(),
-      handSeconds: handSolveSeconds)
+      handSeconds: handSolveSeconds,
+      penalty: helpPenaltySeconds)
   }
 
   /// Restores a snapshot, including the puzzle's identity and its clock. Undo
@@ -850,6 +863,7 @@ public final class BoardModel {
     sampleName = snapshot.sampleName
     bankedTime = snapshot.elapsed
     handSolveSeconds = snapshot.handSeconds
+    helpPenaltySeconds = snapshot.penalty
     runningSince = snapshot.grid.isSolved ? nil : .now
     invalidateSolutions()
   }
@@ -900,6 +914,7 @@ public final class BoardModel {
     static let puzzle = "session.puzzle"
     static let name = "session.name"
     static let elapsed = "session.elapsed"
+    static let penalty = "session.penalty"
   }
 
   /// The bundled corpus is parsed once per process; 7,463 puzzles take about a
@@ -922,6 +937,7 @@ public final class BoardModel {
     defaults.set(Self.encodeCandidates(candidates), forKey: SessionKey.candidates)
     defaults.set(puzzleDigits, forKey: SessionKey.puzzle)
     defaults.set(handSolveTime(), forKey: SessionKey.elapsed)
+    defaults.set(helpPenaltySeconds, forKey: SessionKey.penalty)
     if let sampleName {
       defaults.set(sampleName, forKey: SessionKey.name)
     } else {
@@ -942,6 +958,7 @@ public final class BoardModel {
     let puzzle = defaults.string(forKey: SessionKey.puzzle)
     let name = defaults.string(forKey: SessionKey.name)
     let elapsed = defaults.double(forKey: SessionKey.elapsed)
+    let penalty = defaults.double(forKey: SessionKey.penalty)
     load(saved)
     if let puzzle { puzzleDigits = puzzle }
     if let mask, mask.count == Grid.cellCount {
@@ -954,6 +971,7 @@ public final class BoardModel {
     // `load` starts the clock at zero; the puzzle was already under way, so
     // resume from the banked time instead of counting from nothing.
     bankedTime = elapsed
+    helpPenaltySeconds = penalty
     if saved.isSolved {
       runningSince = nil
       handSolveSeconds = elapsed > 0 ? elapsed : nil
@@ -965,7 +983,7 @@ public final class BoardModel {
   private func clearSession() {
     for key in [
       SessionKey.grid, SessionKey.clues, SessionKey.candidates, SessionKey.puzzle,
-      SessionKey.name, SessionKey.elapsed,
+      SessionKey.name, SessionKey.elapsed, SessionKey.penalty,
     ] {
       defaults.removeObject(forKey: key)
     }
