@@ -187,6 +187,14 @@ xcodebuild -project SudokuDLX.xcodeproj -scheme SudokuDLXiOS \
   -destination "platform=iOS Simulator,id=$(scripts/ios-udid.sh)" test    # 24 UI tests
 ```
 
+`scripts/check.sh` runs the same unit suite with `--enable-code-coverage` and
+reads the profile the toolchain writes: the kit, the C++ engine and every model
+file under `Sources/SudokuDLXUI` must keep at least 89% of their lines covered,
+with the five thinnest files printed so a slide is visible before it is a
+failure. The SwiftUI views report 0% there because only the simulator suite
+drives them — that is what `--ui` checks — so they are counted and printed but
+not gated. A deliberate drop is raised or waived with `MIN_COVERAGE=<n>`.
+
 The eighty-three unit tests cover the wrapper and the engine through it:
 unique-solution puzzles, clue preservation, the solution cap, the time limit,
 cancellation, contradictory clues, malformed input, a completed grid being its
@@ -261,7 +269,7 @@ leaves the Mac:
 
 | Script | What it does |
 | --- | --- |
-| `scripts/check.sh [--ui]` | `swift-format` lint, regenerates the Xcode project and fails on drift, then `swift build -c release` and `swift test`, plus the iOS UI suite with `--ui` |
+| `scripts/check.sh [--ui]` | `swift-format` lint, regenerates the Xcode project and fails on drift, then `swift build -c release`, `swift test` with code coverage and a floor on it, plus the iOS UI suite with `--ui` |
 | `scripts/install-hooks.sh` | points `core.hooksPath` at `scripts/hooks`, so every push runs `check.sh` |
 | `scripts/ios-udid.sh` | prints an available iPhone simulator's UDID on the newest runtime |
 | `scripts/release.sh <version> <notes>` | checks, tags, builds the macOS bundle and publishes the release |
