@@ -171,7 +171,7 @@ struct RootView: View {
           .foregroundStyle(.secondary)
       } else if model.showsTimer && model.isTiming {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-          Text(model.handSolveText(at: context.date))
+          Text(model.handSolveLabel(at: context.date))
             .font(.subheadline.monospacedDigit())
             .foregroundStyle(.secondary)
         }
@@ -196,7 +196,7 @@ struct RootView: View {
       Button {
         model.checkDigits()
       } label: {
-        Label("Check", systemImage: "checkmark.circle")
+        Label("Check \(BoardModel.helpPenaltyText)", systemImage: "checkmark.circle")
           .lineLimit(1)
           .minimumScaleFactor(0.8)
           .frame(maxWidth: .infinity)
@@ -206,7 +206,7 @@ struct RootView: View {
       Button {
         model.hint()
       } label: {
-        Label("Hint", systemImage: "lightbulb")
+        Label("Hint \(BoardModel.helpPenaltyText)", systemImage: "lightbulb")
           .lineLimit(1)
           .minimumScaleFactor(0.8)
           .frame(maxWidth: .infinity)

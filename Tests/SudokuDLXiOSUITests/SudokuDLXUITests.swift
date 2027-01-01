@@ -349,7 +349,7 @@ final class SudokuDLXUITests: XCTestCase {
 
     grid.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.06)).tap()
     app.buttons["5"].tap()
-    app.buttons["Check"].tap()
+    app.buttons["Check +2s"].tap()
     XCTAssertTrue(app.staticTexts["1 wrong digit."].waitForExistence(timeout: 10))
   }
 
@@ -359,7 +359,7 @@ final class SudokuDLXUITests: XCTestCase {
     XCTAssertTrue(grid.waitForExistence(timeout: 10))
 
     grid.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.06)).tap()
-    app.buttons["Hint"].tap()
+    app.buttons["Hint +2s"].tap()
 
     let cell = app.descendants(matching: .any)["Row 1, column 1"]
     let filled = XCTNSPredicateExpectation(

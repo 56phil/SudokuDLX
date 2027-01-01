@@ -313,6 +313,85 @@ final class BoardModelTests: XCTestCase {
     XCTAssertEqual(model.grid[0], 0)
   }
 
+  func testAHintAndACheckEachCostTwoSeconds() async throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    model.load(try puzzle())
+    // A paused clock isolates the penalty from the seconds the test itself
+    // spends waiting for the engine.
+    model.pauseHandTimer()
+    let base = model.handSolveTime()
+
+    model.selected = 0
+    model.hint()
+    try await waitForAnalysis(model)
+    XCTAssertEqual(model.grid[0], 8)
+    XCTAssertEqual(model.handSolveTime(), base + 2, accuracy: 0.001)
+
+    model.checkDigits()
+    try await waitForAnalysis(model)
+    XCTAssertEqual(model.statusText, "All entered digits are correct.")
+    XCTAssertEqual(model.handSolveTime(), base + 4, accuracy: 0.001)
+
+    model.undo()
+    XCTAssertEqual(
+      model.handSolveTime(), base + 2, accuracy: 0.001,
+      "undo restores the clock, so the hint's penalty is not refunded twice over")
+  }
+
+  func testTheTimerLabelShowsAndRemembersTheHelpPenalty() async throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    model.load(try puzzle())
+    model.pauseHandTimer()
+    XCTAssertFalse(model.handSolveLabel().contains("+"), "no help used, no suffix")
+
+    model.selected = 0
+    model.hint()
+    try await waitForAnalysis(model)
+    XCTAssertEqual(model.helpPenaltySeconds, 2)
+    XCTAssertTrue(model.handSolveLabel().hasSuffix(" · +2s"), model.handSolveLabel())
+
+    model.checkDigits()
+    try await waitForAnalysis(model)
+    XCTAssertTrue(model.handSolveLabel().hasSuffix(" · +4s"), model.handSolveLabel())
+
+    let relaunched = makeModel(defaults)
+    XCTAssertEqual(relaunched.helpPenaltySeconds, 4, "the help taken must survive a relaunch")
+    XCTAssertTrue(relaunched.handSolveLabel().hasSuffix(" · +4s"), relaunched.handSolveLabel())
+
+    relaunched.load(try puzzle())
+    XCTAssertEqual(relaunched.helpPenaltySeconds, 0, "a new puzzle starts unhelped")
+    XCTAssertFalse(relaunched.handSolveLabel().contains("+"))
+  }
+
+  func testAHelpThatAnswersNothingIsFree() async throws {
+    let (defaults, name) = makeDefaults()
+    defer { defaults.removePersistentDomain(forName: name) }
+    let model = makeModel(defaults)
+    model.load(try puzzle())
+    model.pauseHandTimer()
+    let base = model.handSolveTime()
+
+    model.checkDigits()
+    try await waitForAnalysis(model)
+    XCTAssertEqual(model.statusText, "No digits entered yet.")
+    XCTAssertEqual(model.handSolveTime(), base, accuracy: 0.001, "nothing was checked")
+
+    // Row 1 ends in a 2, so making the given before it a 2 kills the puzzle.
+    model.editingGivens = true
+    model.selected = 7
+    model.enter(2)
+    model.selected = 0
+    model.hint()
+    try await waitForAnalysis(model)
+    XCTAssertEqual(
+      model.statusText, "The clues contradict each other; no hint available.")
+    XCTAssertEqual(model.handSolveTime(), base, accuracy: 0.001, "no hint was given")
+  }
+
   // MARK: Clues, selection and the clock
 
   func testCluesCannotBeOverwrittenOrErased() throws {
