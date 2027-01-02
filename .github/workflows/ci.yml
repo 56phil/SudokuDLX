@@ -18,11 +18,22 @@ concurrency:
 # gamble. One job, both suites, no queue.
 #
 # The runner must be online; if it is not, this required check simply waits.
-# Fork pull requests are held for approval in the repository settings, since a
-# self-hosted runner executes whatever a pull request contains.
+#
+# A fork pull request is refused outright, not merely held for approval. The
+# comment here used to say the repository settings held forks for approval, and
+# they did not: the setting was `first_time_contributors`, which releases a
+# contributor's *second* pull request without anyone looking, and the job's
+# second step is `scripts/check.sh` from the pull request's own head. On a
+# self-hosted runner that is remote code execution as the maintainer, with
+# `sudo xcode-select` already in the grant above. The `if:` below runs the job
+# only for a branch in this repository, so a fork's check reports as skipped
+# and can never merge.
 jobs:
   macos:
     name: macos
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, macOS, sudoku]
     timeout-minutes: 30
     steps:
