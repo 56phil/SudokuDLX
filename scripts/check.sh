@@ -51,8 +51,57 @@ fi
 echo "== swift build (release) =="
 swift build -c release
 
-echo "== swift test =="
-swift test
+echo "== swift test (with coverage) =="
+swift test --enable-code-coverage
+
+echo "== coverage gate =="
+# The gate covers every file this suite is meant to exercise: the kit, the C++
+# engine and the whole model layer under SudokuDLXUI. The SwiftUI layer
+# (…View, …Banner, Appearance) reads 0% here because only the simulator suite
+# drives it, so it is reported beside the verdict and `--ui` is its check.
+if ! command -v jq >/dev/null 2>&1; then
+  echo "jq is required for the coverage gate (brew install jq)" >&2
+  exit 1
+fi
+min_coverage=${MIN_COVERAGE:-89}
+gated_include='/Sources/(SudokuDLXKit|DLXCore)/|/Sources/SudokuDLXUI/'
+gated_exclude='(View|Banner|Appearance)\.swift$'
+codecov=$(swift test --show-codecov-path)
+read -r covered total percent <<<"$(
+  jq -r --arg inc "$gated_include" --arg exc "$gated_exclude" '
+    def gated:
+      ((.filename | test($inc)) and ((.filename | test($exc)) | not));
+    [.data[0].files[] | select(gated)] as $files
+    | ($files | map(.summary.lines.covered) | add) as $covered
+    | ($files | map(.summary.lines.count) | add) as $total
+    | "\($covered) \($total) \((($covered * 10000 / $total) | round) / 100)"
+  ' "$codecov"
+)"
+echo "lowest covered in the gated scope:"
+jq -r --arg inc "$gated_include" --arg exc "$gated_exclude" '
+  def gated:
+    ((.filename | test($inc)) and ((.filename | test($exc)) | not));
+  .data[0].files[]
+  | select(gated)
+  | "  \(.summary.lines.percent | round)%\t\(.filename | sub(".*/Sources/"; "Sources/"))"
+' "$codecov" | sort -n | head -5
+views=$(jq -r --arg exc "$gated_exclude" '
+  [.data[0].files[] | select(.filename | test($exc))]
+  | (map(.summary.lines.covered) | add) as $c
+  | (map(.summary.lines.count) | add) as $t
+  | if $t > 0 then (($c * 10000 / $t) | round) / 100 else "n/a" end
+' "$codecov")
+if [ -z "$total" ] || [ "$total" -eq 0 ]; then
+  echo "no files matched the gated scope ($gated_include minus $gated_exclude)" >&2
+  exit 1
+fi
+printf 'covered %s/%s lines = %s%% (floor %s%%); SwiftUI views %s%% via --ui\n' \
+  "$covered" "$total" "$percent" "$min_coverage" "$views"
+if awk -v p="$percent" -v m="$min_coverage" 'BEGIN { exit !(p < m) }'; then
+  echo "coverage fell to ${percent}%, below the ${min_coverage}% floor" >&2
+  echo "raise it deliberately with MIN_COVERAGE=<n>, or cover the new code" >&2
+  exit 1
+fi
 
 if [ "$ui" = 1 ]; then
   udid=$(scripts/ios-udid.sh)
